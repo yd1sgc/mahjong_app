@@ -146,13 +146,26 @@ CREATE TABLE IF NOT EXISTS public.drafts (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.yakuman_records (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+    game_id TEXT NOT NULL REFERENCES public.games(game_id) ON DELETE CASCADE,
+    round_id TEXT REFERENCES public.rounds(round_id) ON DELETE CASCADE,
+    member_id TEXT NOT NULL REFERENCES public.members(member_id),
+    yakuman_name TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- 5. パフォーマンスインデックス
 CREATE INDEX IF NOT EXISTS idx_games_played_at ON public.games(played_at DESC);
 CREATE INDEX IF NOT EXISTS idx_games_group ON public.games(group_id);
+CREATE INDEX IF NOT EXISTS idx_games_status ON public.games(status);
 CREATE INDEX IF NOT EXISTS idx_game_participants_member ON public.game_participants(member_id);
 CREATE INDEX IF NOT EXISTS idx_game_participants_rank ON public.game_participants(rank);
+CREATE INDEX IF NOT EXISTS idx_group_memberships_member ON public.group_memberships(member_id);
 CREATE INDEX IF NOT EXISTS idx_rounds_game_id ON public.rounds(game_id, round_index);
 CREATE INDEX IF NOT EXISTS idx_round_seats_member ON public.round_seats(member_id);
+CREATE INDEX IF NOT EXISTS idx_yakuman_records_game_id ON public.yakuman_records(game_id);
+CREATE INDEX IF NOT EXISTS idx_yakuman_records_round_id ON public.yakuman_records(round_id);
 
 -- 6. 公式ルールプリセット
 INSERT INTO public.rule_templates (rule_id, name, kind, version, config_json, is_archived)
@@ -184,162 +197,11 @@ ON CONFLICT (rule_id) DO UPDATE SET
     config_json = EXCLUDED.config_json,
     is_archived = EXCLUDED.is_archived;
 
--- 7. 4桁PINによる記録係交代ストアドプロシージャ (RPC)
-CREATE OR REPLACE FUNCTION public.transfer_recorder(p_game_id TEXT, p_pin TEXT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    v_correct_pin TEXT;
-BEGIN
-    SELECT passcode INTO v_correct_pin FROM public.games WHERE game_id = p_game_id;
-    IF v_correct_pin IS NULL OR v_correct_pin != p_pin THEN
-        RAISE EXCEPTION '無効な対局PINコードです';
-    END IF;
-    
-    UPDATE public.games 
-    SET recorder_id = auth.uid() 
-    WHERE game_id = p_game_id;
-    
-    RETURN TRUE;
-END;
-$$;
-
--- 7.2 局確定アトミックトランザクション (RPC)
-CREATE OR REPLACE FUNCTION public.commit_round_transaction(
-    p_game_id TEXT,
-    p_round_index INTEGER,
-    p_kyoku_name TEXT,
-    p_honba INTEGER,
-    p_riichi_sticks INTEGER,
-    p_result_type TEXT,
-    p_seats JSONB
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    v_round_id TEXT;
-    v_seat JSONB;
-BEGIN
-    v_round_id := gen_random_uuid()::TEXT;
-
-    INSERT INTO public.rounds (
-        round_id,
-        game_id,
-        round_index,
-        kyoku_name,
-        honba,
-        riichi_sticks,
-        result_type
-    ) VALUES (
-        v_round_id,
-        p_game_id,
-        p_round_index,
-        p_kyoku_name,
-        p_honba,
-        p_riichi_sticks,
-        p_result_type
-    );
-
-    FOR v_seat IN SELECT * FROM jsonb_array_elements(p_seats)
-    LOOP
-        INSERT INTO public.round_seats (
-            round_id,
-            seat,
-            member_id,
-            base_point,
-            honba_point,
-            kyotaku_point,
-            penalty_point,
-            score_delta,
-            chip_delta,
-            han,
-            fu,
-            is_winner,
-            is_loser,
-            is_riichi,
-            is_furo,
-            is_tenpai
-        ) VALUES (
-            v_round_id,
-            (v_seat->>'seat')::INTEGER,
-            v_seat->>'member_id',
-            COALESCE((v_seat->>'base_point')::INTEGER, 0),
-            COALESCE((v_seat->>'honba_point')::INTEGER, 0),
-            COALESCE((v_seat->>'kyotaku_point')::INTEGER, 0),
-            COALESCE((v_seat->>'penalty_point')::INTEGER, 0),
-            COALESCE((v_seat->>'score_delta')::INTEGER, 0),
-            COALESCE((v_seat->>'chip_delta')::INTEGER, 0),
-            (v_seat->>'han')::INTEGER,
-            (v_seat->>'fu')::INTEGER,
-            COALESCE((v_seat->>'is_winner')::INTEGER, 0),
-            COALESCE((v_seat->>'is_loser')::INTEGER, 0),
-            COALESCE((v_seat->>'is_riichi')::INTEGER, 0),
-            COALESCE((v_seat->>'is_furo')::INTEGER, 0),
-            COALESCE((v_seat->>'is_tenpai')::INTEGER, 0)
-        );
-    END LOOP;
-
-    RETURN jsonb_build_object('success', true, 'round_id', v_round_id);
-EXCEPTION
-    WHEN OTHERS THEN
-        RAISE EXCEPTION 'commit_round_transaction failed: %', SQLERRM;
-END;
-$$;
-
--- 7.3 対局精算アトミックトランザクション (RPC)
-CREATE OR REPLACE FUNCTION public.settle_game_transaction(
-    p_game_id TEXT,
-    p_settlements JSONB
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-    v_st JSONB;
-BEGIN
-    UPDATE public.games
-    SET status = 'completed'
-    WHERE game_id = p_game_id;
-
-    FOR v_st IN SELECT * FROM jsonb_array_elements(p_settlements)
-    LOOP
-        UPDATE public.game_participants
-        SET
-            final_score = (v_st->>'final_score')::INTEGER,
-            rank = (v_st->>'rank')::INTEGER,
-            point = (v_st->>'point')::NUMERIC(6,1)
-        WHERE game_id = p_game_id
-          AND seat = (v_st->>'seat')::INTEGER;
-    END LOOP;
-
-    RETURN jsonb_build_object('success', true);
-EXCEPTION
-    WHEN OTHERS THEN
-        RAISE EXCEPTION 'settle_game_transaction failed: %', SQLERRM;
-END;
-$$;
-
--- 7.4 対局破棄アトミックトランザクション (RPC)
-CREATE OR REPLACE FUNCTION public.abort_game_transaction(
-    p_game_id TEXT
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-BEGIN
-    DELETE FROM public.games WHERE game_id = p_game_id;
-    RETURN jsonb_build_object('success', true);
-EXCEPTION
-    WHEN OTHERS THEN
-        RAISE EXCEPTION 'abort_game_transaction failed: %', SQLERRM;
-END;
-$$;
+-- 7. トランザクションRPC定義について
+-- 旧RPC定義は重複・仕様不整合防止のため削除。
+-- すべてのトランザクションRPC（create_game_transaction, commit_round_transaction,
+-- settle_game_transaction, abort_game_transaction, update_round_recalculate_transaction,
+-- undo_round_transaction）の正本は scripts/update_transactions_rpc.sql を参照・適用すること。
 
 
 -- 8. ロール権限の付与（anon / authenticated がアクセス可能にする）
@@ -355,6 +217,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authen
 
 -- 9. Row Level Security (RLS) 設定
 -- 既存データを自由に行き来できるように閲覧・操作を解放（必要に応じてポリシー制限）
+ALTER TABLE public.schema_meta ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.group_memberships ENABLE ROW LEVEL SECURITY;
@@ -364,8 +227,12 @@ ALTER TABLE public.game_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rounds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.round_seats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.drafts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.yakuman_records ENABLE ROW LEVEL SECURITY;
 
 -- 全開放ポリシー（anon / authenticated 双方に SELECT/INSERT/UPDATE/DELETE を許可）
+DROP POLICY IF EXISTS "anon_all_schema_meta" ON public.schema_meta;
+CREATE POLICY "anon_all_schema_meta" ON public.schema_meta FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
 DROP POLICY IF EXISTS "anon_all_members" ON public.members;
 CREATE POLICY "anon_all_members" ON public.members FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
@@ -392,6 +259,9 @@ CREATE POLICY "anon_all_round_seats" ON public.round_seats FOR ALL TO anon, auth
 
 DROP POLICY IF EXISTS "anon_all_drafts" ON public.drafts;
 CREATE POLICY "anon_all_drafts" ON public.drafts FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "anon_all_yakuman_records" ON public.yakuman_records;
+CREATE POLICY "anon_all_yakuman_records" ON public.yakuman_records FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 -- 10. Supabase Realtime パブリケーション設定（対局リアルタイム同期・単一端末排他制御用）
 ALTER PUBLICATION supabase_realtime ADD TABLE public.games;
