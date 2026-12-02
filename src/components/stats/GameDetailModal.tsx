@@ -16,7 +16,7 @@ interface GameDetailModalProps {
   onClose: () => void;
 }
 
-const PLAYER_COLORS = ['#4fd1a5', '#60a5fa', '#d4a843', '#e56b73'];
+const PLAYER_COLORS = ['#58a6ff', '#d4a843', '#e56b73', '#a78bfa'];
 
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   game,

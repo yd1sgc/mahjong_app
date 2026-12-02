@@ -219,34 +219,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
 
   const activeTypeTitle = activePlayer ? getPlayerTypeTitle(activePlayer) : '';
 
-  const getPlayerTypeDescription = (player: RoundStatsRow) => {
-    if (chartType === 'agari_houju') {
-      const isHighAgari = player.agariRate >= averages.avgAgariRate;
-      const isLowHouju = player.houjuRate < averages.avgHoujuRate;
-      if (isHighAgari && isLowHouju) return '和了率が母集団平均以上、放銃率が平均未満。';
-      if (isHighAgari && !isLowHouju) return '和了率・放銃率ともに平均以上で手数・失点が大きめ。';
-      if (!isHighAgari && isLowHouju) return '和了率・放銃率ともに平均未満で守備寄りの推移。';
-      return '和了率が平均未満、放銃率が平均以上。';
-    }
-
-    if (chartType === 'radar') {
-      return '破線（55）が選択母集団の平均。各軸は標準偏差ベースで正規化（守備のみ放銃率を反転）。';
-    }
-
-    if (player.riichiRate >= averages.avgRiichi && player.furoRate < averages.avgFuro) {
-      return '立直率が平均以上、副露率が平均未満の面前志向。';
-    }
-    if (player.riichiRate >= averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '立直率・副露率ともに平均以上で仕掛け・リーチとも積極的。';
-    }
-    if (player.riichiRate < averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '副露率が平均以上、立直率が平均未満の仕掛け中心。';
-    }
-    return '立直率・副露率ともに平均未満で静観傾向。';
-  };
-
-  const activeTypeDescription = activePlayer ? getPlayerTypeDescription(activePlayer) : '';
-
   // 打点の動的閾値（母集団の3分位）
   const { highThreshold, lowThreshold } = useMemo(() => {
     if (filteredPlayers.length < 3) {
@@ -278,7 +250,7 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
   const getAgariColor = (avgAgari: number) => {
     if (avgAgari >= highThreshold) return '#e56b73';
     if (avgAgari >= lowThreshold) return '#d4a843';
-    return '#4fd1a5';
+    return '#58a6ff';
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -485,9 +457,9 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                       {/* 選択プレイヤー */}
                       <polygon
                         points={radarGeometry.playerPoly}
-                        fill="#4fd1a5"
+                        fill="#58a6ff"
                         fillOpacity="0.2"
-                        stroke="#4fd1a5"
+                        stroke="#58a6ff"
                         strokeWidth="2"
                       />
                       {radarGeometry.playerVertices.map((pt, idx) => (
@@ -496,7 +468,7 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                           cx={pt.x}
                           cy={pt.y}
                           r="3.2"
-                          fill="#4fd1a5"
+                          fill="#58a6ff"
                           stroke="#0d1117"
                           strokeWidth="1.2"
                         />
@@ -528,7 +500,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                         <span className="w-3 border-t border-dashed border-stats-muted inline-block" />
                         <span>母集団平均</span>
                       </span>
-                      <span className="text-[11px]">守備: 放銃率の低さ</span>
                     </div>
                     <span className="tabular-nums">
                       対象: <span className="text-stats-text font-semibold">{filteredPlayers.length}</span>名
@@ -758,10 +729,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                         {activeTypeTitle}
                       </span>
                     </div>
-
-                    <p className="text-xs text-stats-muted mt-1 leading-relaxed">
-                      {activeTypeDescription}
-                    </p>
                   </div>
 
                   {chartType === 'radar' && radarResult && activeRadarProfile ? (

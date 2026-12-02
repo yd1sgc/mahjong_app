@@ -100,29 +100,24 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
           ) : (
             <>
               {/* 分析対象プレイヤー選択チップ */}
-              <div>
-                <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
-                  分析対象プレイヤー
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {allPlayerNames.map((name) => {
-                    const active = name === activePlayer;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => setSelectedPlayer(name)}
-                        className={`px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-slate-elevated border-stats-accent text-stats-accent'
-                            : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
-                        }`}
-                      >
-                        {name}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex flex-wrap gap-1.5">
+                {allPlayerNames.map((name) => {
+                  const active = name === activePlayer;
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setSelectedPlayer(name)}
+                      className={`px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                          : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* トータル実力推定 */}
@@ -175,7 +170,7 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                 {/* 実力確率グリッド */}
                 <div>
                   <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
-                    期待収支の達成確率（参考）
+                    期待収支の達成確率
                   </span>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
                     {totalSummary.probabilities.map((p) => (
@@ -207,7 +202,7 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                   <SingleDistributionSvgChart
                     curve={totalSummary.curve}
                     mean={totalSummary.avgPt}
-                    color="#4fd1a5"
+                    color="#58a6ff"
                   />
                 </div>
               </div>
@@ -322,7 +317,7 @@ const HeadToHeadCard: React.FC<HeadToHeadCardProps> = ({ data, myName }) => {
         <DualDistributionSvgChart
           curve1={data.myCurve}
           curve2={data.opponentCurve}
-          color1="#4fd1a5"
+          color1="#58a6ff"
           color2="#e56b73"
         />
       </div>

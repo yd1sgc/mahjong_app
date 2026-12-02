@@ -369,7 +369,7 @@ export default function AggregatePage() {
                     <th className="py-2 px-2">名前</th>
                     <th className="py-2 px-2 text-center">平均順位</th>
                     <th className="py-2 px-2 text-center text-stats-text">1着</th>
-                    <th className="py-2 px-2 text-center text-stats-plus">2着</th>
+                    <th className="py-2 px-2 text-center text-slate-300">2着</th>
                     <th className="py-2 px-2 text-center text-stats-muted">3着</th>
                     <th className="py-2 px-2 text-center text-stats-minus">4着</th>
                   </tr>
@@ -381,8 +381,8 @@ export default function AggregatePage() {
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
                         {p.avgRank.toFixed(2)}
                       </td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-text">{p.ranks[0]}</td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-plus">{p.ranks[1]}</td>
+                      <td className="py-2 px-2 text-center tabular-nums font-semibold text-stats-text">{p.ranks[0]}</td>
+                      <td className="py-2 px-2 text-center tabular-nums text-slate-300">{p.ranks[1]}</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{p.ranks[2]}</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-minus">{p.ranks[3]}</td>
                     </tr>

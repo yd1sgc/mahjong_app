@@ -254,7 +254,7 @@ export default function HomePage() {
             </span>
           </div>
           <p className="text-sm font-semibold text-stats-text">
-            {activeGame.rule_name_snapshot} の対局が進行中です。再開しますか？
+            {activeGame.rule_name_snapshot}
           </p>
           <div className="flex gap-2 pt-1">
             <Link
@@ -322,16 +322,9 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xs">
           <div className="w-full max-w-lg bg-slate-surface border-t sm:border border-slate-border rounded-t-md sm:rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-border pb-3">
-              <div>
-                <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
-                  新規対局の開始
-                </h3>
-                {selectedGroupId && selectedMembers.filter(Boolean).length === 4 && (
-                  <span className="text-[11px] text-stats-accent font-medium block mt-1 pl-3">
-                    直前の対局設定を自動反映中
-                  </span>
-                )}
-              </div>
+              <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+                新規対局の開始
+              </h3>
               <div className="flex items-center gap-2">
                 {selectedGroupId && (
                   <button

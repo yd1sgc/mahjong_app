@@ -348,14 +348,9 @@ export default function GroupsManagePage() {
     <main className="w-full min-h-screen bg-slate-bg text-stats-text max-w-xl mx-auto p-4 flex flex-col gap-5 pb-12">
       {/* ヘッダー */}
       <header className="flex items-center justify-between border-b border-slate-border pb-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
-            グループ・メンバー管理
-          </h1>
-          <p className="text-xs text-stats-muted mt-1 pl-3">
-            対局参加メンバーおよびグループの登録・変更
-          </p>
-        </div>
+        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+          グループ・メンバー管理
+        </h1>
 
         <Link
           href="/"
@@ -403,14 +398,9 @@ export default function GroupsManagePage() {
               onClick={() => setShowMembersList(!showMembersList)}
               className="w-full p-3 rounded-md bg-slate-surface hover:bg-slate-elevated border border-slate-border flex items-center justify-between transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-stats-text tabular-nums">
-                  メンバー一覧 ({activeMembers.length}名)
-                </span>
-                <span className="text-[11px] text-stats-muted">
-                  {showMembersList ? '折りたたむ' : '展開して表示・編集'}
-                </span>
-              </div>
+              <span className="text-xs font-semibold text-stats-text tabular-nums">
+                メンバー一覧 ({activeMembers.length}名)
+              </span>
               <span className="text-xs font-medium text-stats-accent">
                 {showMembersList ? '閉じる' : '表示する'}
               </span>
@@ -560,12 +550,6 @@ export default function GroupsManagePage() {
                     </span>
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-sm bg-slate-bg border border-slate-border text-stats-muted">
                       ID: {g.display_id}
-                    </span>
-                  </div>
-
-                  <div className="text-xs text-stats-muted">
-                    <span>
-                      全登録メンバー（{activeMembers.length}名）が利用可能
                     </span>
                   </div>
                 </div>
@@ -759,7 +743,7 @@ export default function GroupsManagePage() {
                 </button>
               </div>
 
-              <div className="pt-3 border-t border-slate-border flex flex-col gap-1.5">
+              <div className="pt-3 border-t border-slate-border">
                 <button
                   type="button"
                   onClick={handleArchiveFromModal}
@@ -768,9 +752,6 @@ export default function GroupsManagePage() {
                 >
                   このメンバーを非表示にする
                 </button>
-                <span className="text-[11px] text-stats-muted text-center">
-                  ※過去の対局成績は保持され、いつでも復元できます
-                </span>
               </div>
             </form>
           </div>

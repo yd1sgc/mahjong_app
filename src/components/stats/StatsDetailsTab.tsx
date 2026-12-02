@@ -9,14 +9,12 @@ import { RoundStatsRow } from '@/lib/mahjong/statsCalc';
 
 interface StatsDetailsTabProps {
   roundStats: RoundStatsRow[];
-  detailedGameCount: number;
   activeDetailTab: 'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako';
   setActiveDetailTab: (tab: 'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako') => void;
 }
 
 export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
   roundStats,
-  detailedGameCount,
   activeDetailTab,
   setActiveDetailTab,
 }) => {
@@ -26,9 +24,6 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
         <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
           詳細成績
         </h2>
-        <span className="text-xs text-stats-muted tabular-nums">
-          詳細対象: {detailedGameCount} 試合
-        </span>
       </div>
 
       {/* 6タブセレクター（下線スタイル） */}

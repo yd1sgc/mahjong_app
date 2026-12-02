@@ -65,40 +65,32 @@ export const CompatibilityMatrix: React.FC<CompatibilityMatrixProps> = ({
 
   return (
     <section className="flex flex-col gap-3 p-3.5 rounded-md bg-slate-surface border border-slate-border">
-      <div>
-        <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
-          相性マトリクス
-        </h2>
-        <p className="text-[11px] text-stats-muted mt-1 pl-3">
-          行: 自分 / 列: 相手（同卓pt差）
-        </p>
-      </div>
+      <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+        相性マトリクス
+      </h2>
 
-      <div>
-        <span className="text-[11px] font-medium text-stats-muted block mb-1.5">分析対象メンバー</span>
-        <div className="flex flex-wrap gap-1.5">
-          {allPlayerNames.map((name) => {
-            const active = matrixMembers.includes(name);
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => {
-                  setMatrixMembers((prev) =>
-                    prev.includes(name) ? prev.filter((m) => m !== name) : [...prev, name]
-                  );
-                }}
-                className={`px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-slate-elevated border-stats-accent text-stats-accent'
-                    : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
-                }`}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex flex-wrap gap-1.5">
+        {allPlayerNames.map((name) => {
+          const active = matrixMembers.includes(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => {
+                setMatrixMembers((prev) =>
+                  prev.includes(name) ? prev.filter((m) => m !== name) : [...prev, name]
+                );
+              }}
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                  : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
+              }`}
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
 
       {matrixMembers.length === 0 ? (

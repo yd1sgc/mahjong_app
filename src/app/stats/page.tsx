@@ -178,8 +178,8 @@ export default function StatsPage() {
     return rawGameStats.filter((s) => !guestNames.has(s.name));
   }, [rawGameStats, includeGuests, guestNames]);
 
-  // ── 詳細成績（5タブ用）集計 ──
-  const { roundStats: rawRoundStats, detailedGameCount } = useMemo(() => {
+  // ── 詳細成績（6タブ用）集計 ──
+  const { roundStats: rawRoundStats } = useMemo(() => {
     return calculateRoundStats(effectiveGames, rounds);
   }, [effectiveGames, rounds]);
 
@@ -388,7 +388,6 @@ export default function StatsPage() {
       {/* ─── 詳細成績テーブル (6タブ分割) ─── */}
       <StatsDetailsTab
         roundStats={roundStats}
-        detailedGameCount={detailedGameCount}
         activeDetailTab={activeDetailTab}
         setActiveDetailTab={setActiveDetailTab}
       />

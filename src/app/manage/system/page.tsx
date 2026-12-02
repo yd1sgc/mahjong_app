@@ -54,14 +54,9 @@ export default function SystemManagePage() {
     <main className="w-full min-h-screen bg-slate-bg text-stats-text max-w-xl mx-auto p-4 flex flex-col gap-5 pb-12">
       {/* ヘッダー */}
       <header className="flex items-center justify-between border-b border-slate-border pb-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
-            データ・システム管理
-          </h1>
-          <p className="text-xs text-stats-muted mt-1 pl-3">
-            クラウドデータベースの稼働ステータスと更新履歴
-          </p>
-        </div>
+        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+          データ・システム管理
+        </h1>
 
         <Link
           href="/"

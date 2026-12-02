@@ -9,7 +9,7 @@ interface ScoreTrendChartProps {
   chartData: { label: string; values: { [name: string]: number } }[];
 }
 
-const COLORS = ['#4fd1a5', '#60a5fa', '#d4a843', '#e56b73', '#a78bfa', '#94a3b8'];
+const COLORS = ['#58a6ff', '#d4a843', '#e56b73', '#a78bfa', '#38bdf8', '#94a3b8'];
 
 export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
   allPlayerNames,
@@ -70,11 +70,7 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
       </h2>
 
       {/* プレイヤー選択チップ */}
-      <div>
-        <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
-          表示メンバー（クリックで表示切替）
-        </span>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
           {allPlayerNames.map((name) => {
             const activeColor = memberColorMap.get(name);
             const isSelected = !!activeColor;
@@ -105,7 +101,6 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
               </button>
             );
           })}
-        </div>
       </div>
 
       {/* SVG折れ線グラフ */}

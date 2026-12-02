@@ -51,7 +51,7 @@ export const StatsRecords: React.FC<StatsRecordsProps> = ({ records, yakumanReco
                       <div className="flex justify-center">{renderRankBadge(i + 1)}</div>
                     </td>
                     <td className="py-1.5 px-3 font-semibold text-stats-text">{r.name}</td>
-                    <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-stats-plus">
+                    <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-stats-text">
                       {r.score.toLocaleString()}
                     </td>
                     <td className="py-1.5 px-3 text-right text-[11px] text-stats-muted tabular-nums">
@@ -78,7 +78,7 @@ export const StatsRecords: React.FC<StatsRecordsProps> = ({ records, yakumanReco
                       <div className="flex justify-center">{renderRankBadge(i + 1)}</div>
                     </td>
                     <td className="py-1.5 px-3 font-semibold text-stats-text">{r.name}</td>
-                    <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-stats-minus">
+                    <td className="py-1.5 px-3 text-right font-semibold tabular-nums text-stats-text">
                       {r.score.toLocaleString()}
                     </td>
                     <td className="py-1.5 px-3 text-right text-[11px] text-stats-muted tabular-nums">
