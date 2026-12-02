@@ -52,6 +52,7 @@
 
 - **Webフロントエンド:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4（`@theme inline` に `neutral-750` / `neutral-850` 定義済み）, Lucide React
 - **ビルド・配信:** `next.config.ts` で `output: "export"`。Cloudflare Workers Static Assets（`wrangler.jsonc`）仕様。本番反映は `npm run build` 後に `npx wrangler deploy` にて `./out` を配信。
+  - ローカルビルド注意（Windows + Node v24 + Next.js 16 Turbopack）: 既存 `.next` が残っていると PostCSS 子プロセス接続でパニックし、サンドボックス（ネット遮断）内では `next/font/google` 取得で失敗するため、`Remove-Item -Path ".next" -Recurse -Force` 実行直後にネット接続あり（通常権限）で `npm run build` を行うこと。
 - **本番環境URL:** `https://mahjong-app.yd1sgc.workers.dev`
 - **DB / BaaS:** Supabase（PostgreSQL, Realtime, ネイティブトランザクションRPC 6種［`create_game_transaction`, `commit_round_transaction`, `settle_game_transaction`, `abort_game_transaction`, `update_round_recalculate_transaction`, `undo_round_transaction`］）
   - スキーマ正本は `scripts/setup_supabase_v2.sql`、RPC正本は `scripts/update_transactions_rpc.sql` に一本化済み。

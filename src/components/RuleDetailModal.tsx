@@ -41,7 +41,7 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${
                 isOfficial
                   ? 'bg-slate-bg text-stats-accent border-stats-accent/50'
-                  : 'bg-slate-bg text-stats-plus border-stats-plus/50'
+                  : 'bg-slate-bg text-stats-ok border-stats-ok/50'
               }`}
             >
               {isOfficial ? '公式' : 'カスタム'}
@@ -92,7 +92,7 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
                 onClose();
                 onEdit();
               }}
-              className="flex-1 h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-plus/60 text-stats-plus text-xs font-semibold transition-colors flex items-center justify-center cursor-pointer"
+              className="flex-1 h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-ok/60 text-stats-ok text-xs font-semibold transition-colors flex items-center justify-center cursor-pointer"
             >
               このルールを編集する
             </button>

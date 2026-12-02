@@ -152,7 +152,7 @@ export default function RulesManagePage() {
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border shrink-0 ${
                           r.kind === 'official'
                             ? 'bg-slate-bg text-stats-accent border-stats-accent/50'
-                            : 'bg-slate-bg text-stats-plus border-stats-plus/50'
+                            : 'bg-slate-bg text-stats-ok border-stats-ok/50'
                         }`}
                       >
                         {r.kind === 'official' ? '公式ルール' : 'カスタム'}
