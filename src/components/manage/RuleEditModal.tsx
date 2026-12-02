@@ -465,29 +465,29 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-2xl my-4 max-h-[92dvh]">
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
-          <h3 className="text-base font-black text-white">
+      <div className="w-full max-w-md bg-slate-surface border border-slate-border rounded-md p-4 sm:p-5 flex flex-col gap-3 shadow-2xl my-4 max-h-[92dvh]">
+        <div className="flex items-center justify-between border-b border-slate-border pb-2.5">
+          <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
             {editingRuleId ? 'カスタムルールの編集' : 'カスタムルールの作成'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-white text-xs font-bold transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer"
           >
             ✕
           </button>
         </div>
 
         {/* 4タブ切り替え */}
-        <div className="grid grid-cols-4 gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800">
+        <div className="grid grid-cols-4 border-b border-slate-border bg-slate-bg rounded-t-sm">
           <button
             type="button"
             onClick={() => setActiveTab('basic')}
-            className={`py-1.5 text-[11px] font-black rounded-lg transition-all ${
+            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'basic'
-                ? 'bg-neutral-800 text-amber-400 shadow-xs'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'border-stats-accent text-stats-text bg-slate-elevated/60'
+                : 'border-transparent text-stats-muted hover:text-stats-text'
             }`}
           >
             基本設定
@@ -495,10 +495,10 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('flow')}
-            className={`py-1.5 text-[11px] font-black rounded-lg transition-all ${
+            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'flow'
-                ? 'bg-neutral-800 text-amber-400 shadow-xs'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'border-stats-accent text-stats-text bg-slate-elevated/60'
+                : 'border-transparent text-stats-muted hover:text-stats-text'
             }`}
           >
             点数・進行
@@ -506,10 +506,10 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('rules')}
-            className={`py-1.5 text-[11px] font-black rounded-lg transition-all ${
+            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'rules'
-                ? 'bg-neutral-800 text-amber-400 shadow-xs'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'border-stats-accent text-stats-text bg-slate-elevated/60'
+                : 'border-transparent text-stats-muted hover:text-stats-text'
             }`}
           >
             手役・取り決め
@@ -517,10 +517,10 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('notes')}
-            className={`py-1.5 text-[11px] font-black rounded-lg transition-all ${
+            className={`py-2 text-[11px] font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'notes'
-                ? 'bg-neutral-800 text-amber-400 shadow-xs'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'border-stats-accent text-stats-text bg-slate-elevated/60'
+                : 'border-transparent text-stats-muted hover:text-stats-text'
             }`}
           >
             メモ・端数
@@ -529,7 +529,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
 
         <form onSubmit={handleSave} className="flex flex-col gap-4 overflow-y-auto pr-1">
           {formError && (
-            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold">
+            <div className="p-2.5 rounded-sm bg-rose-950/50 border border-rose-800/70 text-stats-minus text-xs font-medium">
               {formError}
             </div>
           )}
@@ -538,8 +538,8 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           {activeTab === 'basic' && (
             <div className="flex flex-col gap-3">
               {/* 初期値プリセット適用 */}
-              <div className="flex flex-col gap-1.5 p-2.5 rounded-xl bg-neutral-950 border border-neutral-800">
-                <span className="text-[10px] font-black text-neutral-400">
+              <div className="flex flex-col gap-1.5 p-2.5 rounded-sm bg-slate-bg border border-slate-border">
+                <span className="text-[11px] font-medium text-stats-muted">
                   初期値プリセットから入力補助（上書き）:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -550,7 +550,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                         key={r.rule_id}
                         type="button"
                         onClick={() => applyPreset(r)}
-                        className="px-2 py-1 rounded bg-neutral-850 hover:bg-neutral-750 text-[10px] font-bold text-neutral-300 transition-colors"
+                        className="px-2 py-1 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-[11px] font-medium text-stats-text transition-colors cursor-pointer"
                       >
                         {r.name}
                       </button>
@@ -559,8 +559,8 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
-                  ルール名 <span className="text-rose-500">*</span>
+                <label className="text-[11px] font-semibold text-stats-muted">
+                  ルール名 <span className="text-stats-minus">*</span>
                 </label>
                 <input
                   type="text"
@@ -568,19 +568,19 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                   onChange={(e) => setRuleName(e.target.value)}
                   maxLength={MAX_RULE_NAME_LENGTH}
                   placeholder="例: 親族ルール（飛びなし）"
-                  className="w-full h-10 px-3 rounded-xl bg-neutral-950 border border-neutral-700 text-white font-bold text-sm focus:outline-hidden focus:border-amber-500"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-sm focus:outline-hidden focus:border-stats-accent"
                   autoFocus
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   試合形式
                 </label>
                 <select
                   value={gameLength}
                   onChange={(e) => setGameLength(e.target.value as 'hanchan' | 'tonpu')}
-                  className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs focus:outline-hidden focus:border-stats-accent"
                 >
                   <option value="hanchan">半荘戦（東南戦）</option>
                   <option value="tonpu">東風戦</option>
@@ -589,7 +589,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     配給原点 (点)
                   </label>
                   <input
@@ -597,11 +597,11 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     step={100}
                     value={initScore}
                     onChange={(e) => setInitScore(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     返し点 (点)
                   </label>
                   <input
@@ -609,7 +609,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     step={100}
                     value={returnScore}
                     onChange={(e) => setReturnScore(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                 </div>
               </div>
@@ -617,10 +617,10 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               {/* ウマ入力 */}
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     順位ウマ (1位 / 2位 / 3位 / 4位)
                   </label>
-                  <span className="text-[10px] font-bold text-neutral-500">
+                  <span className="text-[11px] tabular-nums text-stats-muted">
                     合計: {uma1 + uma2 + uma3 + uma4} pt
                   </span>
                 </div>
@@ -629,25 +629,25 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     type="number"
                     value={uma1}
                     onChange={(e) => setUma1(Number(e.target.value))}
-                    className="h-9 px-2 text-center rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="h-9 px-2 text-center rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                   <input
                     type="number"
                     value={uma2}
                     onChange={(e) => setUma2(Number(e.target.value))}
-                    className="h-9 px-2 text-center rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="h-9 px-2 text-center rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                   <input
                     type="number"
                     value={uma3}
                     onChange={(e) => setUma3(Number(e.target.value))}
-                    className="h-9 px-2 text-center rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="h-9 px-2 text-center rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                   <input
                     type="number"
                     value={uma4}
                     onChange={(e) => setUma4(Number(e.target.value))}
-                    className="h-9 px-2 text-center rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="h-9 px-2 text-center rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs focus:outline-hidden focus:border-stats-accent"
                   />
                 </div>
               </div>
@@ -659,13 +659,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     連荘条件
                   </label>
                   <select
                     value={renchanRule}
                     onChange={(e) => setRenchanRule(e.target.value as 'tenpai' | 'agari')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs focus:outline-hidden focus:border-stats-accent"
                   >
                     <option value="tenpai">テンパイ連荘</option>
                     <option value="agari">和了連荘（アガリのみ）</option>
@@ -673,13 +673,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     飛び終了
                   </label>
                   <select
                     value={tobiEnd}
                     onChange={(e) => setTobiEnd(e.target.value as 'under_zero' | 'zero_or_less' | 'none')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs focus:outline-hidden focus:border-stats-accent"
                   >
                     <option value="under_zero">0点未満で終了</option>
                     <option value="zero_or_less">0点以下で終了</option>
@@ -689,18 +689,18 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               {/* 飛び賞（トビ賞）設定ブロック */}
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-col gap-2.5">
+              <div className="p-3 rounded-sm bg-slate-bg border border-slate-border flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-amber-400">
+                  <label className="text-xs font-semibold text-stats-accent">
                     飛び賞（トビ賞）設定
                   </label>
-                  <span className="text-[10px] text-neutral-400 font-bold font-mono">
+                  <span className="text-[11px] text-stats-muted tabular-nums">
                     {tobiPt > 0 ? `${tobiPt} pt` : 'なし (0 pt)'}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-neutral-400">
+                    <label className="text-[10px] font-medium text-stats-muted">
                       飛び賞ポイント
                     </label>
                     <input
@@ -709,32 +709,32 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                       min={0}
                       value={tobiPt}
                       onChange={(e) => setTobiPt(Math.max(0, Number(e.target.value)))}
-                      className="w-full h-9 px-2 text-center rounded-lg bg-neutral-900 border border-neutral-700 text-white font-bold text-xs"
+                      className="w-full h-9 px-2 text-center rounded-sm bg-slate-surface border border-slate-border text-stats-text font-medium tabular-nums text-xs"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-neutral-400">
+                    <label className="text-[10px] font-medium text-stats-muted">
                       ダブロン時
                     </label>
                     <select
                       value={tobiMultiWinner}
                       onChange={(e) => setTobiMultiWinner(e.target.value as 'atama_hane' | 'split')}
                       disabled={tobiPt === 0}
-                      className="w-full h-9 px-1 rounded-lg bg-neutral-900 border border-neutral-700 text-white font-bold text-xs disabled:opacity-40"
+                      className="w-full h-9 px-1 rounded-sm bg-slate-surface border border-slate-border text-stats-text font-medium text-xs disabled:opacity-40"
                     >
                       <option value="atama_hane">頭ハネ（総取り）</option>
                       <option value="split">均等配分（折半）</option>
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-neutral-400">
+                    <label className="text-[10px] font-medium text-stats-muted">
                       ノーテン罰符トビ
                     </label>
                     <select
                       value={tobiNotenRule}
                       onChange={(e) => setTobiNotenRule(e.target.value as 'none' | 'split' | 'atama_hane' | 'top')}
                       disabled={tobiPt === 0}
-                      className="w-full h-9 px-1 rounded-lg bg-neutral-900 border border-neutral-700 text-white font-bold text-xs disabled:opacity-40"
+                      className="w-full h-9 px-1 rounded-sm bg-slate-surface border border-slate-border text-stats-text font-medium text-xs disabled:opacity-40"
                     >
                       <option value="none">なし（不発生）</option>
                       <option value="split">聴牌者で配分</option>
@@ -746,13 +746,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   オーラス終了時（サドンデス・西入）
                 </label>
                 <select
                   value={suddenDeath}
                   onChange={(e) => setSuddenDeath(e.target.value as 'west' | 'none')}
-                  className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs focus:outline-hidden focus:border-stats-accent"
                 >
                   <option value="west">西入あり（トップが返し点未満時）</option>
                   <option value="none">西入なし（規定局で終了）</option>
@@ -760,29 +760,29 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={agariYame}
                     onChange={(e) => setAgariYame(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">アガリ止めあり</span>
+                  <span className="text-xs font-medium text-stats-text">アガリ止めあり</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={tenpaiYame}
                     onChange={(e) => setTenpaiYame(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">テンパイ止めあり</span>
+                  <span className="text-xs font-medium text-stats-text">テンパイ止めあり</span>
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     ノーテン罰符 (場全体)
                   </label>
                   <input
@@ -790,11 +790,11 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     step={1000}
                     value={notenBappuPt}
                     onChange={(e) => setNotenBappuPt(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     本場加算 (1本場あたり)
                   </label>
                   <input
@@ -802,14 +802,14 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     step={100}
                     value={honbaPt}
                     onChange={(e) => setHonbaPt(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     立直料 (点)
                   </label>
                   <input
@@ -817,18 +817,18 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     step={100}
                     value={riichiPt}
                     onChange={(e) => setRiichiPt(Number(e.target.value))}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     途中流局（九種・四風等）
                   </label>
                   <select
                     value={kyushu}
                     onChange={(e) => setKyushu(e.target.value as 'renchan' | 'ryukyoku' | 'none')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                   >
                     <option value="renchan">あり（親連荘）</option>
                     <option value="ryukyoku">あり（親流れ）</option>
@@ -838,13 +838,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   ダブロン・トリプルロン
                 </label>
                 <select
                   value={dubron}
                   onChange={(e) => setDubron(e.target.value as 'atama_hane_kyotaku' | 'atama_hane' | 'split')}
-                  className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                 >
                   <option value="atama_hane_kyotaku">あり（供託・本場は頭ハネ）</option>
                   <option value="atama_hane">なし（頭ハネ / 和了者1名のみ）</option>
@@ -854,13 +854,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     チョンボの扱い
                   </label>
                   <select
                     value={chomboRule}
                     onChange={(e) => setChomboRule(e.target.value as 'mangan_pay' | 'pt_penalty' | 'agari_hoki')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                   >
                     <option value="mangan_pay">満貫払い（親4000/子2000等）</option>
                     <option value="pt_penalty">対局後pt減算</option>
@@ -869,7 +869,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                 </div>
                 {chomboRule === 'pt_penalty' && (
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold text-neutral-400">
+                    <label className="text-[11px] font-semibold text-stats-muted">
                       減算pt (pt)
                     </label>
                     <input
@@ -877,7 +877,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                       step={5}
                       value={chomboPt}
                       onChange={(e) => setChomboPt(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                      className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium tabular-nums text-xs"
                     />
                   </div>
                 )}
@@ -889,17 +889,17 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           {activeTab === 'rules' && (
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={kuitan}
                     onChange={(e) => setKuitan(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">喰い断あり</span>
+                  <span className="text-xs font-medium text-stats-text">喰い断あり</span>
                 </label>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     赤ドラ
                   </label>
                   <input
@@ -907,20 +907,20 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                     value={akaDora}
                     onChange={(e) => setAkaDora(e.target.value)}
                     placeholder="例: 3枚 (5萬・5筒・5索)"
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     後付け（アリアリ/完全先付け）
                   </label>
                   <select
                     value={atozuke ? 'yes' : 'no'}
                     onChange={(e) => setAtozuke(e.target.value === 'yes')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                   >
                     <option value="yes">あり（完全アリアリ）</option>
                     <option value="no">なし（ナシナシ / 先付け）</option>
@@ -928,13 +928,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-neutral-400">
+                  <label className="text-[11px] font-semibold text-stats-muted">
                     喰い替え
                   </label>
                   <select
                     value={kuikae}
                     onChange={(e) => setKuikae(e.target.value as 'prohibited' | 'allowed')}
-                    className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                    className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                   >
                     <option value="prohibited">不可（禁止）</option>
                     <option value="allowed">可</option>
@@ -943,86 +943,86 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={kiriageMangan}
                     onChange={(e) => setKiriageMangan(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">切り上げ満貫</span>
+                  <span className="text-xs font-medium text-stats-text">切り上げ満貫</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={ippatsuDora}
                     onChange={(e) => setIppatsuDora(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">一発・裏ドラあり</span>
+                  <span className="text-xs font-medium text-stats-text">一発・裏ドラあり</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={nagashiMangan}
                     onChange={(e) => setNagashiMangan(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">流し満貫あり</span>
+                  <span className="text-xs font-medium text-stats-text">流し満貫あり</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={pao}
                     onChange={(e) => setPao(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">責任払い（パオ）</span>
+                  <span className="text-xs font-medium text-stats-text">責任払い（パオ）</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={yakumanMultiple}
                     onChange={(e) => setYakumanMultiple(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">役満重複あり</span>
+                  <span className="text-xs font-medium text-stats-text">役満重複あり</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={kokushiAnkanWin}
                     onChange={(e) => setKokushiAnkanWin(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">国士無双の暗槓和了</span>
+                  <span className="text-xs font-medium text-stats-text">国士無双の暗槓和了</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={furitenTsumo}
                     onChange={(e) => setFuritenTsumo(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">フリテンツモあり</span>
+                  <span className="text-xs font-medium text-stats-text">フリテンツモあり</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={tsumobanNoneRiichi}
                     onChange={(e) => setTsumobanNoneRiichi(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">ツモ番なし立直</span>
+                  <span className="text-xs font-medium text-stats-text">ツモ番なし立直</span>
                 </label>
-                <label className="flex items-center gap-2 p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-sm bg-slate-bg border border-slate-border cursor-pointer">
                   <input
                     type="checkbox"
                     checked={wareme}
                     onChange={(e) => setWareme(e.target.checked)}
-                    className="w-4 h-4 rounded accent-amber-500"
+                    className="w-4 h-4 rounded-sm accent-stats-accent"
                   />
-                  <span className="text-xs font-bold text-white">ワレメあり</span>
+                  <span className="text-xs font-medium text-stats-text">ワレメあり</span>
                 </label>
               </div>
             </div>
@@ -1032,7 +1032,7 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
           {activeTab === 'notes' && (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   端数計算方式
                 </label>
                 <input
@@ -1040,12 +1040,12 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                   value={roundingType}
                   onChange={(e) => setRoundingType(e.target.value)}
                   placeholder="例: 五捨六入 / 四捨五入 / 切り捨て"
-                  className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   精算レート・点数メモ
                 </label>
                 <input
@@ -1053,12 +1053,12 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                   value={rateNote}
                   onChange={(e) => setRateNote(e.target.value)}
                   placeholder="例: 1点1円、1000点相当など"
-                  className="w-full h-10 px-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs"
+                  className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-neutral-400">
+                <label className="text-[11px] font-semibold text-stats-muted">
                   ハウスルール備考・特記事項
                 </label>
                 <textarea
@@ -1066,25 +1066,25 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                   value={houseNotes}
                   onChange={(e) => setHouseNotes(e.target.value)}
                   placeholder="例: アガリ連荘、流局時親流れ。ノーテン罰符場3000など"
-                  className="w-full p-3 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-bold text-xs resize-none"
+                  className="w-full p-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs resize-none"
                 />
               </div>
             </div>
           )}
 
           {/* 確定・キャンセルボタン */}
-          <div className="pt-2 border-t border-neutral-800 flex items-center justify-end gap-2">
+          <div className="pt-2 border-t border-slate-border flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="py-2 px-3 rounded-xl bg-neutral-800 hover:bg-neutral-750 text-neutral-300 font-bold text-xs transition-colors"
+              className="py-2 px-3 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text font-medium text-xs transition-colors cursor-pointer"
             >
               キャンセル
             </button>
             <button
               type="submit"
               disabled={submitting || !ruleName.trim()}
-              className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-40 text-black font-black text-xs transition-all shadow-md"
+              className="py-2 px-4 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent disabled:opacity-40 text-stats-accent font-semibold text-xs transition-colors cursor-pointer"
             >
               {submitting ? '保存中...' : editingRuleId ? '更新（次バージョン作成）' : '新規作成'}
             </button>

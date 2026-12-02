@@ -9,7 +9,7 @@ interface ScoreTrendChartProps {
   chartData: { label: string; values: { [name: string]: number } }[];
 }
 
-const COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#3b82f6'];
+const COLORS = ['#4fd1a5', '#60a5fa', '#d4a843', '#e56b73', '#a78bfa', '#94a3b8'];
 
 export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
   allPlayerNames,
@@ -17,7 +17,6 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
   setChartMembers,
   chartData,
 }) => {
-  // 選択中メンバーごとの固定カラー割り当て
   const memberColorMap = useMemo(() => {
     const map = new Map<string, string>();
     chartMembers.forEach((name, idx) => {
@@ -26,7 +25,6 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
     return map;
   }, [chartMembers]);
 
-  // スケール計算
   let minPt = 0;
   let maxPt = 0;
   chartData.forEach((d) => {
@@ -37,7 +35,6 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
     });
   });
 
-  // 上下に適度な余白を持たせる
   const yMin = Math.min(minPt - 15, -30);
   const yMax = Math.max(maxPt + 15, 30);
   const range = Math.max(1, yMax - yMin);
@@ -52,28 +49,29 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
   const getX = (idx: number) => padding.left + (idx / Math.max(1, chartData.length - 1)) * plotW;
   const zeroY = getY(0);
 
-  // X軸の表示対象インデックス選定（重なり防止）
   const visibleXIndices = useMemo(() => {
     const len = chartData.length;
     if (len <= 1) return [];
     if (len <= 10) return Array.from({ length: len }, (_, i) => i);
     const step = len > 25 ? 5 : len > 15 ? 3 : 2;
     const indices = new Set<number>();
-    indices.add(0); // 開始
+    indices.add(0);
     for (let i = step; i < len - 1; i += step) {
       indices.add(i);
     }
-    indices.add(len - 1); // 最終試合
+    indices.add(len - 1);
     return Array.from(indices).sort((a, b) => a - b);
   }, [chartData.length]);
 
   return (
-    <section className="flex flex-col gap-3 p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xs">
-      <h2 className="text-base font-black text-white">総合ポイント推移</h2>
+    <section className="flex flex-col gap-3 p-3.5 rounded-md bg-slate-surface border border-slate-border">
+      <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+        総合ポイント推移
+      </h2>
 
-      {/* プレイヤー選択チップ（名前のみ・担当カラー連動） */}
+      {/* プレイヤー選択チップ */}
       <div>
-        <span className="text-[11px] font-black text-neutral-400 block mb-1.5">
+        <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
           表示メンバー（クリックで表示切替）
         </span>
         <div className="flex flex-wrap gap-1.5">
@@ -90,16 +88,16 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
                     prev.includes(name) ? prev.filter((m) => m !== name) : [...prev, name]
                   );
                 }}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-black transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-neutral-950 text-white shadow-xs'
-                    : 'bg-neutral-950/60 border border-neutral-800 text-neutral-500 hover:text-neutral-300'
+                    ? 'bg-slate-elevated text-stats-text'
+                    : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
                 }`}
-                style={isSelected ? { borderColor: activeColor, borderWidth: '1px' } : undefined}
+                style={isSelected ? { borderColor: activeColor } : undefined}
               >
                 {isSelected && (
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: activeColor }}
                   />
                 )}
@@ -112,19 +110,18 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
 
       {/* SVG折れ線グラフ */}
       {chartMembers.length === 0 || chartData.length <= 1 ? (
-        <div className="h-44 flex items-center justify-center text-neutral-500 text-xs font-bold bg-neutral-950 rounded-xl border border-neutral-800">
+        <div className="h-44 flex items-center justify-center text-stats-muted text-xs bg-slate-bg rounded-sm border border-slate-border">
           表示対象のメンバーを選択してください。
         </div>
       ) : (
         <div className="w-full overflow-x-auto">
-          <svg width={width} height={height} className="bg-neutral-950 rounded-xl border border-neutral-800 block">
-            {/* 上下限補助線 */}
+          <svg width={width} height={height} className="bg-slate-bg rounded-sm border border-slate-border block">
             <line
               x1={padding.left}
               y1={padding.top}
               x2={width - padding.right}
               y2={padding.top}
-              stroke="#262626"
+              stroke="#1d2633"
               strokeWidth="1"
             />
             <line
@@ -132,11 +129,10 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
               y1={height - padding.bottom}
               x2={width - padding.right}
               y2={height - padding.bottom}
-              stroke="#262626"
+              stroke="#1d2633"
               strokeWidth="1"
             />
 
-            {/* 縦目盛グリッド線 */}
             {visibleXIndices.map((idx) => {
               if (idx === 0) return null;
               return (
@@ -146,31 +142,29 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
                   y1={padding.top}
                   x2={getX(idx)}
                   y2={height - padding.bottom}
-                  stroke="#262626"
+                  stroke="#1d2633"
                   strokeDasharray="2 2"
                 />
               );
             })}
 
-            {/* 0pt 基準線 */}
             {yMin <= 0 && yMax >= 0 && (
               <line
                 x1={padding.left}
                 y1={zeroY}
                 x2={width - padding.right}
                 y2={zeroY}
-                stroke="#525252"
+                stroke="#253041"
                 strokeDasharray="4 3"
                 strokeWidth="1.2"
               />
             )}
 
-            {/* Y軸ラベル */}
             <text
               x={padding.left - 6}
               y={getY(maxPt) + 3}
               textAnchor="end"
-              fill="#737373"
+              fill="#8b97a8"
               fontSize="9"
               fontFamily="monospace"
             >
@@ -180,7 +174,7 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
               x={padding.left - 6}
               y={zeroY + 3}
               textAnchor="end"
-              fill="#d4d4d4"
+              fill="#eef2f6"
               fontSize="9"
               fontWeight="bold"
               fontFamily="monospace"
@@ -191,14 +185,13 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
               x={padding.left - 6}
               y={getY(minPt) + 3}
               textAnchor="end"
-              fill="#737373"
+              fill="#8b97a8"
               fontSize="9"
               fontFamily="monospace"
             >
               {minPt.toFixed(0)}
             </text>
 
-            {/* X軸ラベル */}
             {visibleXIndices.map((idx) => {
               const d = chartData[idx];
               if (!d) return null;
@@ -208,7 +201,7 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
                   x={getX(idx)}
                   y={height - 8}
                   textAnchor="middle"
-                  fill="#737373"
+                  fill="#8b97a8"
                   fontSize="9"
                   fontFamily="monospace"
                 >
@@ -217,9 +210,8 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
               );
             })}
 
-            {/* 各プレイヤーの折れ線 */}
             {chartMembers.map((m) => {
-              const color = memberColorMap.get(m) || '#ffffff';
+              const color = memberColorMap.get(m) || '#eef2f6';
               const pts = chartData
                 .map((d, idx) => `${getX(idx)},${getY(d.values[m] || 0)}`)
                 .join(' ');
@@ -233,12 +225,11 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
                   <polyline
                     fill="none"
                     stroke={color}
-                    strokeWidth="2.5"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points={pts}
                   />
-                  {/* 各ポイントのドット */}
                   {chartData.map((d, idx) => (
                     <circle
                       key={idx}
@@ -248,13 +239,7 @@ export const ScoreTrendChart: React.FC<ScoreTrendChartProps> = ({
                       fill={color}
                     />
                   ))}
-                  {/* 最終試合の円 */}
-                  <circle
-                    cx={lastX}
-                    cy={lastY}
-                    r="3.5"
-                    fill={color}
-                  />
+                  <circle cx={lastX} cy={lastY} r="3.2" fill={color} />
                 </g>
               );
             })}

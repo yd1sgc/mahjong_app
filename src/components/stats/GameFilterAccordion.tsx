@@ -26,59 +26,46 @@ export const GameFilterAccordion: React.FC<GameFilterAccordionProps> = ({
   const [showAccordion, setShowAccordion] = useState(false);
 
   return (
-    <div className="border-t border-neutral-800 pt-2">
+    <div className="border-t border-slate-border-subtle pt-2">
       <button
         type="button"
         onClick={() => setShowAccordion((prev) => !prev)}
-        className="w-full text-left text-xs font-bold text-neutral-300 hover:text-white flex items-center justify-between py-1.5"
+        className="w-full text-left text-xs font-medium text-stats-muted hover:text-stats-text flex items-center justify-between py-1 cursor-pointer"
       >
-        <span>
-          試合IDで絞り込み
+        <span className="flex items-center gap-2">
+          <span>試合IDで絞り込み</span>
           {selectedGameIds.length > 0 && (
-            <span className="ml-2 px-2 py-0.5 rounded bg-neutral-800 text-neutral-200 border border-neutral-700 text-[10px]">
+            <span className="px-2 py-0.5 rounded-sm bg-slate-elevated text-stats-accent border border-stats-accent/50 text-[11px] tabular-nums">
               {selectedGameIds.length} 試合選択中
             </span>
           )}
         </span>
-        <span>{showAccordion ? '▲ 閉じる' : '▼ 開く'}</span>
+        <span className="text-[11px]">{showAccordion ? '閉じる' : '開く'}</span>
       </button>
 
       {showAccordion && (
-        <div className="mt-2 p-2.5 bg-neutral-950 rounded-xl border border-neutral-800 flex flex-col gap-2.5">
+        <div className="mt-2 p-2.5 bg-slate-bg rounded-sm border border-slate-border flex flex-col gap-2.5">
           {/* クイック選択ボタン群 */}
           <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => onQuickSelect(1)}
-              className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[11px] font-black"
-            >
-              直近1試合
-            </button>
-            <button
-              type="button"
-              onClick={() => onQuickSelect(4)}
-              className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[11px] font-black"
-            >
-              直近4試合
-            </button>
-            <button
-              type="button"
-              onClick={() => onQuickSelect(8)}
-              className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[11px] font-black"
-            >
-              直近8試合
-            </button>
-            <button
-              type="button"
-              onClick={() => onQuickSelect(-1)}
-              className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[11px] font-black"
-            >
-              全選択
-            </button>
+            {[
+              { label: '直近1試合', count: 1 },
+              { label: '直近4試合', count: 4 },
+              { label: '直近8試合', count: 8 },
+              { label: '全選択', count: -1 },
+            ].map((btn) => (
+              <button
+                key={btn.count}
+                type="button"
+                onClick={() => onQuickSelect(btn.count)}
+                className="px-2.5 py-1 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-text text-[11px] font-medium cursor-pointer"
+              >
+                {btn.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={onClearSelection}
-              className="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-800/60 text-[11px] font-black"
+              className="px-2.5 py-1 rounded-sm bg-rose-950/50 hover:bg-rose-900/60 text-stats-minus border border-rose-800/60 text-[11px] font-medium cursor-pointer"
             >
               選択解除
             </button>
@@ -89,23 +76,24 @@ export const GameFilterAccordion: React.FC<GameFilterAccordionProps> = ({
             {baseFilteredGames.map((g, idx) => {
               const isSelected = selectedGameIds.includes(g.game_id);
               const topP = g.participants[0]?.name || '不明';
+              const gameNumber = baseFilteredGames.length - idx;
               return (
                 <label
                   key={g.game_id}
-                  className="flex items-center justify-between p-1.5 rounded-lg hover:bg-neutral-900 text-xs font-mono cursor-pointer"
+                  className="flex items-center justify-between p-1.5 rounded-sm hover:bg-slate-elevated text-xs tabular-nums cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => onToggleGameId(g.game_id)}
-                      className="w-3.5 h-3.5 rounded accent-amber-500 cursor-pointer"
+                      className="w-3.5 h-3.5 rounded-sm accent-stats-accent cursor-pointer"
                     />
-                    <span className="text-neutral-300 font-bold">
-                      #{idx + 1} {g.played_at ? g.played_at.slice(0, 16) : ''}
+                    <span className="text-stats-text font-medium">
+                      #{gameNumber} {g.played_at ? g.played_at.slice(0, 16) : ''}
                     </span>
                   </div>
-                  <span className="text-neutral-400 text-[11px]">
+                  <span className="text-stats-muted text-[11px]">
                     1位: {topP} ({g.rule_name})
                   </span>
                 </label>

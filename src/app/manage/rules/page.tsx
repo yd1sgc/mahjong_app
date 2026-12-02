@@ -97,34 +97,34 @@ export default function RulesManagePage() {
   };
 
   return (
-    <main className="w-full min-h-screen bg-black text-white max-w-xl mx-auto p-4 flex flex-col gap-6">
+    <main className="w-full min-h-screen bg-slate-bg text-stats-text max-w-xl mx-auto p-4 flex flex-col gap-5 pb-12">
       {/* ヘッダー */}
-      <header className="flex items-center justify-between border-b border-neutral-800 pb-3">
+      <header className="flex items-center justify-between border-b border-slate-border pb-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
             対局ルール管理
           </h1>
-          <p className="text-xs text-neutral-400 mt-0.5 font-bold">
+          <p className="text-xs text-stats-muted mt-1 pl-3">
             配給原点・返し点・ウマ・連荘・飛び賞の設定
           </p>
         </div>
 
         <Link
           href="/"
-          className="text-xs text-neutral-300 hover:text-white font-bold py-2 px-3 rounded-xl bg-neutral-900 border border-neutral-800 transition-colors"
+          className="text-xs text-stats-muted hover:text-stats-text font-medium py-1.5 px-3 rounded-sm bg-slate-surface border border-slate-border hover:bg-slate-elevated transition-colors"
         >
           &larr; ホームへ
         </Link>
       </header>
 
       {loading ? (
-        <div className="p-12 text-center text-neutral-500 text-xs font-bold">
+        <div className="p-12 text-center text-stats-muted text-xs">
           ルールデータを読込中...
         </div>
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-neutral-400">
+            <span className="text-xs font-semibold text-stats-muted tabular-nums">
               登録ルール一覧 ({activeRules.length}件)
             </span>
 
@@ -132,7 +132,7 @@ export default function RulesManagePage() {
               <button
                 type="button"
                 onClick={() => handleOpenDuplicate(activeRules[0])}
-                className="py-2 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-black font-black text-xs transition-all shadow-xs"
+                className="py-1.5 px-3 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent text-stats-accent font-semibold text-xs transition-colors cursor-pointer"
               >
                 + 公式を複製して新規作成
               </button>
@@ -140,7 +140,7 @@ export default function RulesManagePage() {
           </div>
 
           {/* ルールカード一覧 */}
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             {activeRules.map((r) => {
               const cfg = (r.config_json || {}) as unknown as Partial<RuleConfig>;
               const basic = cfg.basic || {};
@@ -149,64 +149,64 @@ export default function RulesManagePage() {
               return (
                 <div
                   key={r.rule_id}
-                  className="p-4 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col gap-3 shadow-xs"
+                  className="p-3.5 rounded-md bg-slate-surface border border-slate-border flex flex-col gap-3"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`text-[10px] font-black px-2 py-0.5 rounded border shrink-0 ${
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border shrink-0 ${
                           r.kind === 'official'
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                            : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                            ? 'bg-slate-bg text-stats-accent border-stats-accent/50'
+                            : 'bg-slate-bg text-stats-plus border-stats-plus/50'
                         }`}
                       >
                         {r.kind === 'official' ? '公式ルール' : 'カスタム'}
                       </span>
-                      <span className="text-base font-black text-white">
+                      <span className="text-sm sm:text-base font-bold text-stats-text truncate">
                         {r.name}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setDetailModalRule(r)}
-                        className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] font-bold text-amber-300 border border-amber-500/30 transition-colors"
+                        className="px-2.5 py-1 rounded-sm bg-slate-elevated hover:bg-slate-border text-[11px] font-medium text-stats-accent border border-stats-accent/50 transition-colors cursor-pointer"
                       >
                         詳細確認
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenDuplicate(r)}
-                        className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 transition-colors"
+                        className="px-2.5 py-1 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-[11px] font-medium text-stats-muted hover:text-stats-text transition-colors cursor-pointer"
                       >
                         複製
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-neutral-800">
+                  <div className="grid grid-cols-2 gap-2 text-xs pt-2.5 border-t border-slate-border-subtle">
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-neutral-500">配給原点 / 返し点</span>
-                      <span className="font-black text-neutral-200">
-                        {basic.init_score ?? 25000}点 / {basic.return_score ?? 30000}点
+                      <span className="text-[11px] text-stats-muted">配給原点 / 返し点</span>
+                      <span className="font-semibold tabular-nums text-stats-text">
+                        {(basic.init_score ?? 25000).toLocaleString()}点 / {(basic.return_score ?? 30000).toLocaleString()}点
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-neutral-500">順位ウマ</span>
-                      <span className="font-black text-neutral-200">
+                      <span className="text-[11px] text-stats-muted">順位ウマ</span>
+                      <span className="font-semibold tabular-nums text-stats-text">
                         {Array.isArray(basic.uma) ? basic.uma.join(', ') : '50, 10, -10, -30'}
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-neutral-500">連荘条件</span>
-                      <span className="font-black text-neutral-200">
+                      <span className="text-[11px] text-stats-muted">連荘条件</span>
+                      <span className="font-semibold text-stats-text">
                         {detail.renchan_rule === 'tenpai' ? 'テンパイ連荘' : '和了連荘'}
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[10px] font-bold text-neutral-500">飛び終了</span>
-                      <span className="font-black text-neutral-200">
+                      <span className="text-[11px] text-stats-muted">飛び終了</span>
+                      <span className="font-semibold text-stats-text">
                         {detail.tobi_end === 'under_zero' ? '0点未満で終了' : 'トビなし'}
                       </span>
                     </div>
@@ -218,30 +218,30 @@ export default function RulesManagePage() {
 
           {/* アーカイブ済みルール */}
           {archivedRules.length > 0 && (
-            <div className="pt-2 border-t border-neutral-900 flex flex-col gap-2">
+            <div className="pt-2 border-t border-slate-border flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => setShowArchived(!showArchived)}
-                className="text-xs font-bold text-neutral-500 hover:text-neutral-400 flex items-center justify-between py-1"
+                className="text-xs font-medium text-stats-muted hover:text-stats-text flex items-center justify-between py-1 cursor-pointer"
               >
                 <span>非表示・アーカイブ済み ({archivedRules.length}件)</span>
-                <span>{showArchived ? '▲ 閉じる' : '▼ 表示'}</span>
+                <span className="text-[11px]">{showArchived ? '閉じる' : '表示'}</span>
               </button>
 
               {showArchived && (
-                <div className="flex flex-col gap-1.5 pl-2 border-l-2 border-neutral-800">
+                <div className="flex flex-col gap-1.5 pl-2 border-l-2 border-slate-border">
                   {archivedRules.map((r) => (
                     <div
                       key={r.rule_id}
-                      className="p-2.5 rounded-lg bg-neutral-950 border border-neutral-850 flex items-center justify-between text-xs"
+                      className="p-2.5 rounded-sm bg-slate-surface border border-slate-border flex items-center justify-between text-xs"
                     >
-                      <span className="font-bold text-neutral-500 line-through">
+                      <span className="font-medium text-stats-muted line-through">
                         {r.name}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleRestoreRule(r)}
-                        className="px-2 py-0.5 rounded bg-neutral-850 hover:bg-neutral-800 text-[10px] font-black text-amber-400 transition-colors"
+                        className="px-2 py-0.5 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent/50 text-[11px] font-medium text-stats-accent transition-colors cursor-pointer"
                       >
                         復元する
                       </button>

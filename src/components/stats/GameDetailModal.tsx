@@ -16,7 +16,7 @@ interface GameDetailModalProps {
   onClose: () => void;
 }
 
-const PLAYER_COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#ec4899'];
+const PLAYER_COLORS = ['#4fd1a5', '#60a5fa', '#d4a843', '#e56b73'];
 
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   game,
@@ -213,20 +213,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-xs">
-      <div className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+      <div className="w-full max-w-lg bg-slate-surface border border-slate-border rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
         
         {/* ─── ヘッダー ─── */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-border pb-3">
           <div>
-            <h3 className="text-base font-black text-white">対局詳細</h3>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-xs text-neutral-400 font-bold">
+            <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+              対局詳細
+            </h3>
+            <div className="flex items-center gap-2 mt-1 pl-3">
+              <span className="text-xs text-stats-muted tabular-nums">
                 {game.played_at.slice(0, 16).replace('T', ' ')} / {game.rule_name}
               </span>
               <button
                 type="button"
                 onClick={() => setShowRuleDetail(true)}
-                className="text-[10px] font-bold text-amber-400 hover:text-amber-300 underline"
+                className="text-[11px] font-medium text-stats-accent hover:underline cursor-pointer"
               >
                 ルール詳細
               </button>
@@ -235,7 +237,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-white text-sm font-bold"
+            className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
           >
             ✕
           </button>
@@ -243,18 +245,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
         {/* ─── 最終成績 ─── */}
         <div>
-          <span className="text-xs font-black text-neutral-400 block mb-1.5">最終成績</span>
+          <span className="text-[11px] font-semibold text-stats-muted block mb-1.5">最終成績</span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {game.participants.map((p) => (
-              <div key={p.seat} className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-col">
-                <div className="flex items-center justify-between text-[11px] font-bold text-neutral-400">
-                  <span className={p.rank === 1 ? 'text-white' : ''}>{p.rank}位</span>
+              <div key={p.seat} className="p-2.5 rounded-sm bg-slate-bg border border-slate-border flex flex-col">
+                <div className="flex items-center justify-between text-[11px] text-stats-muted tabular-nums">
+                  <span className={p.rank === 1 ? 'text-stats-accent font-semibold' : ''}>{p.rank}位</span>
                   <span>{p.final_score.toLocaleString()}点</span>
                 </div>
-                <span className="text-sm font-black text-white mt-1">{p.name}</span>
+                <span className="text-sm font-semibold text-stats-text mt-1">{p.name}</span>
                 <span
-                  className={`text-xs font-black font-mono mt-0.5 ${
-                    p.point > 0 ? 'text-cyan-400' : p.point < 0 ? 'text-rose-500' : 'text-neutral-300'
+                  className={`text-xs font-semibold tabular-nums mt-0.5 ${
+                    p.point > 0 ? 'text-stats-plus' : p.point < 0 ? 'text-stats-minus' : 'text-stats-muted'
                   }`}
                 >
                   {p.point > 0 ? `+${p.point.toFixed(1)}` : p.point.toFixed(1)} pt
@@ -264,19 +266,23 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           </div>
         </div>
 
-        {/* ─── 局履歴（1局1行の極めてシンプルなテーブル） ─── */}
+        {/* ─── 局履歴 ─── */}
         <div>
-          <span className="text-xs font-black text-neutral-400 block mb-1.5">
+          <span className="text-[11px] font-semibold text-stats-muted block mb-1.5 tabular-nums">
             局履歴（全 {sortedRounds.length} 局）
           </span>
-          {sortedRounds.length === 0 ? (
-            <div className="p-4 text-center text-neutral-500 text-xs font-bold bg-neutral-950 rounded-xl border border-neutral-800">
+          {loading ? (
+            <div className="p-4 text-center text-stats-muted text-xs bg-slate-bg rounded-sm border border-slate-border">
+              局データを読込中...
+            </div>
+          ) : sortedRounds.length === 0 ? (
+            <div className="p-4 text-center text-stats-muted text-xs bg-slate-bg rounded-sm border border-slate-border">
               詳細局データがありません。
             </div>
           ) : (
-            <div className="bg-neutral-950 rounded-xl border border-neutral-800 overflow-hidden">
+            <div className="bg-slate-bg rounded-sm border border-slate-border overflow-hidden">
               <table className="w-full text-left text-xs border-collapse">
-                <tbody className="divide-y divide-neutral-850">
+                <tbody className="divide-y divide-slate-border-subtle">
                   {sortedRounds.map((r, idx) => {
                     const winnerSeat = r.seats.find((s) => Number(s.is_winner) === 1);
                     const loserSeat = r.seats.find((s) => Number(s.is_loser) === 1);
@@ -289,57 +295,54 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                       const winnerName = winnerP?.name || '不明';
 
                       if (loserSeat) {
-                        // ロン和了 (← で放銃者を表示・矢印の位置を固定幅で整列)
                         const loserP = game.participants.find((p) => p.member_id === loserSeat.member_id);
                         const loserName = loserP?.name || '不明';
                         resultNode = (
                           <div className="flex items-center gap-1.5">
-                            <span className="w-16 shrink-0 font-black text-white truncate">{winnerName}</span>
-                            <span className="text-neutral-500 text-[11px] font-normal flex items-center gap-1">
-                              <span>←</span>
-                              <span className="text-neutral-300">{loserName}</span>
+                            <span className="w-16 shrink-0 font-semibold text-stats-text truncate">{winnerName}</span>
+                            <span className="text-stats-muted text-[11px] flex items-center gap-1">
+                              <span>&larr;</span>
+                              <span className="text-stats-text/80">{loserName}</span>
                             </span>
                           </div>
                         );
                       } else {
-                        // ツモ和了 (矢印なしで名前のみ)
                         resultNode = (
                           <div className="flex items-center gap-1.5">
-                            <span className="w-16 shrink-0 font-black text-white truncate">{winnerName}</span>
+                            <span className="w-16 shrink-0 font-semibold text-stats-text truncate">{winnerName}</span>
                           </div>
                         );
                       }
 
                       const rawScore = winnerSeat.base_point > 0 ? winnerSeat.base_point : winnerSeat.score_delta;
                       scoreNode = (
-                        <span className="font-black font-mono text-white">
+                        <span className="font-semibold tabular-nums text-stats-text">
                           {rawScore > 0 ? rawScore.toLocaleString() : '-'}
                         </span>
                       );
                     } else if (r.result_type === 'tsumo') {
-                      resultNode = <span className="text-white font-bold">ツモ和了</span>;
-                      scoreNode = <span className="text-neutral-600 font-mono">-</span>;
+                      resultNode = <span className="text-stats-text font-medium">ツモ和了</span>;
+                      scoreNode = <span className="text-stats-muted tabular-nums">-</span>;
                     } else if (r.result_type === 'ron') {
-                      resultNode = <span className="text-white font-bold">ロン和了</span>;
-                      scoreNode = <span className="text-neutral-600 font-mono">-</span>;
+                      resultNode = <span className="text-stats-text font-medium">ロン和了</span>;
+                      scoreNode = <span className="text-stats-muted tabular-nums">-</span>;
                     } else {
-                      // 流局
-                      resultNode = <span className="text-neutral-400 font-bold">流局</span>;
-                      scoreNode = <span className="text-neutral-600 font-mono">-</span>;
+                      resultNode = <span className="text-stats-muted">流局</span>;
+                      scoreNode = <span className="text-stats-muted tabular-nums">-</span>;
                     }
 
                     return (
-                      <tr key={r.round_id || idx} className="hover:bg-neutral-900/40">
-                        <td className="py-2.5 px-3 font-bold text-neutral-300 w-20 whitespace-nowrap">
+                      <tr key={r.round_id || idx} className="hover:bg-slate-elevated/40">
+                        <td className="py-2 px-3 font-medium text-stats-text w-20 whitespace-nowrap">
                           {r.kyoku_name}
                           {r.honba > 0 && (
-                            <span className="ml-1 text-[10px] text-neutral-500 font-normal">
+                            <span className="ml-1 text-[10px] text-stats-muted tabular-nums">
                               {r.honba}本
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3">{resultNode}</td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">{scoreNode}</td>
+                        <td className="py-2 px-3">{resultNode}</td>
+                        <td className="py-2 px-3 text-right whitespace-nowrap">{scoreNode}</td>
                       </tr>
                     );
                   })}
@@ -353,21 +356,20 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
         {scoreTrends && chartLayout && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-neutral-400">点数推移</span>
-              <span className="text-[10px] text-neutral-500 font-mono">
+              <span className="text-[11px] font-semibold text-stats-muted">点数推移</span>
+              <span className="text-[11px] text-stats-muted tabular-nums">
                 原点: {chartLayout.initialPoints.toLocaleString()}
               </span>
             </div>
 
-            <div className="w-full bg-neutral-950 rounded-xl border border-neutral-850 p-2 overflow-x-auto">
+            <div className="w-full bg-slate-bg rounded-sm border border-slate-border p-2 overflow-x-auto">
               <svg width={chartLayout.width} height={chartLayout.height} className="block mx-auto">
-                {/* 原点基準線 */}
                 <line
                   x1={chartLayout.pad.left}
                   y1={chartLayout.baseLineY}
                   x2={chartLayout.width - chartLayout.pad.right}
                   y2={chartLayout.baseLineY}
-                  stroke="#333333"
+                  stroke="#253041"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
@@ -375,19 +377,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                   x={chartLayout.pad.left - 4}
                   y={chartLayout.baseLineY + 3}
                   textAnchor="end"
-                  fill="#737373"
+                  fill="#8b97a8"
                   fontSize="8"
                   fontFamily="monospace"
                 >
                   {(chartLayout.initialPoints / 1000).toFixed(0)}k
                 </text>
 
-                {/* Y軸 上限・下限ラベル */}
                 <text
                   x={chartLayout.pad.left - 4}
                   y={chartLayout.pad.top + 6}
                   textAnchor="end"
-                  fill="#525252"
+                  fill="#8b97a8"
                   fontSize="8"
                   fontFamily="monospace"
                 >
@@ -397,28 +398,26 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                   x={chartLayout.pad.left - 4}
                   y={chartLayout.height - chartLayout.pad.bottom}
                   textAnchor="end"
-                  fill="#525252"
+                  fill="#8b97a8"
                   fontSize="8"
                   fontFamily="monospace"
                 >
                   {(chartLayout.yMin / 1000).toFixed(0)}k
                 </text>
 
-                {/* X軸 局ラベル */}
                 {scoreTrends.steps.map((step, idx) => (
                   <text
                     key={idx}
                     x={chartLayout.getX(idx)}
                     y={chartLayout.height - 8}
                     textAnchor="middle"
-                    fill="#737373"
+                    fill="#8b97a8"
                     fontSize="8"
                   >
                     {step.label}
                   </text>
                 ))}
 
-                {/* 4名の折れ線 */}
                 {scoreTrends.participants.map((p, pIdx) => {
                   const color = PLAYER_COLORS[pIdx % PLAYER_COLORS.length];
                   const pts = scoreTrends.steps
@@ -448,14 +447,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 })}
               </svg>
 
-              {/* プレイヤー凡例 */}
-              <div className="grid grid-cols-4 gap-1 mt-1.5 text-center text-[10px] font-bold">
+              <div className="grid grid-cols-4 gap-1 mt-1.5 text-center text-[11px] font-medium">
                 {scoreTrends.participants.map((p, pIdx) => {
                   const color = PLAYER_COLORS[pIdx % PLAYER_COLORS.length];
                   return (
                     <div key={p.member_id} className="flex items-center justify-center gap-1">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                      <span className="text-white truncate">{p.name}</span>
+                      <span className="text-stats-text truncate">{p.name}</span>
                     </div>
                   );
                 })}
@@ -468,7 +466,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-11 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-black transition-colors mt-1"
+          className="w-full h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-text text-xs font-semibold transition-colors mt-1 cursor-pointer"
         >
           閉じる
         </button>

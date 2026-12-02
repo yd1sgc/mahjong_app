@@ -32,16 +32,16 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-xs select-none">
-      <div className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+      <div className="w-full max-w-lg bg-slate-surface border border-slate-border rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
         {/* モーダルヘッダー */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-border pb-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-black text-white">{ruleName}</h3>
+            <h3 className="text-base font-bold text-stats-text">{ruleName}</h3>
             <span
-              className={`text-[10px] font-black px-2 py-0.5 rounded border ${
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${
                 isOfficial
-                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                  : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                  ? 'bg-slate-bg text-stats-accent border-stats-accent/50'
+                  : 'bg-slate-bg text-stats-plus border-stats-plus/50'
               }`}
             >
               {isOfficial ? '公式' : 'カスタム'}
@@ -50,29 +50,29 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-white text-sm font-bold"
+            className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
           >
             ✕
           </button>
         </div>
 
         {/* ルール詳細カテゴリ一覧 */}
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5">
           {categories.map((cat) => {
             const lines = desc[cat] || [];
             return (
               <div
                 key={cat}
-                className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-850 flex flex-col gap-1.5"
+                className="p-3 rounded-sm bg-slate-bg border border-slate-border flex flex-col gap-1.5"
               >
-                <span className="text-xs font-black text-amber-400 border-b border-neutral-850 pb-1">
+                <span className="text-xs font-semibold text-stats-accent border-b border-slate-border-subtle pb-1">
                   {cat}
                 </span>
                 <div className="flex flex-col gap-1 pt-0.5">
                   {lines.map((line, idx) => (
                     <span
                       key={idx}
-                      className="text-xs text-neutral-300 font-semibold leading-relaxed"
+                      className="text-xs text-stats-text/90 leading-relaxed"
                     >
                       ・{line}
                     </span>
@@ -84,7 +84,7 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
         </div>
 
         {/* アクションボタン群 */}
-        <div className="flex gap-2 pt-1 border-t border-neutral-850">
+        <div className="flex gap-2 pt-1 border-t border-slate-border-subtle">
           {onEdit && !isOfficial && (
             <button
               type="button"
@@ -92,7 +92,7 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
                 onClose();
                 onEdit();
               }}
-              className="flex-1 h-11 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-[0.98] text-white text-xs font-black transition-all flex items-center justify-center"
+              className="flex-1 h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-plus/60 text-stats-plus text-xs font-semibold transition-colors flex items-center justify-center cursor-pointer"
             >
               このルールを編集する
             </button>
@@ -100,7 +100,7 @@ export const RuleDetailModal: React.FC<RuleDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-11 rounded-xl bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-200 text-xs font-black transition-colors"
+            className="flex-1 h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-text text-xs font-semibold transition-colors cursor-pointer"
           >
             閉じる
           </button>

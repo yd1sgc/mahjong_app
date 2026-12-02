@@ -253,51 +253,54 @@ export default function StatsPage() {
     return rounds.filter((r) => r.game_id === modalGameId);
   }, [modalGameId, rounds]);
 
+  // 対局履歴ページネーション初期化用キー
+  const historyResetKey = `${selectedGroupId}:${selectedRuleName}:${selectedYear}:${includeGuests}:${selectedGameIds.join(',')}`;
+
   return (
-    <main className="w-full min-h-screen bg-black text-white max-w-xl mx-auto p-4 flex flex-col gap-5 pb-16">
+    <main className="w-full min-h-screen bg-slate-bg text-stats-text max-w-xl mx-auto p-4 flex flex-col gap-5 pb-14">
       {/* ─── ヘッダー ─── */}
-      <header className="flex items-center justify-between border-b border-neutral-800 pb-3">
+      <header className="flex items-center justify-between border-b border-slate-border pb-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
             成績集計・分析
           </h1>
-          <p className="text-xs text-neutral-400 mt-0.5 font-bold">
+          <p className="text-xs text-stats-muted mt-1 tabular-nums pl-3">
             集計対象: {effectiveGames.length} 試合
           </p>
         </div>
 
         <Link
           href="/"
-          className="text-xs text-neutral-300 hover:text-white font-bold py-2 px-3 rounded-xl bg-neutral-900 border border-neutral-800 transition-colors"
+          className="text-xs text-stats-muted hover:text-stats-text font-medium py-1.5 px-3 rounded-sm bg-slate-surface border border-slate-border hover:bg-slate-elevated transition-colors"
         >
           &larr; ホームへ戻る
         </Link>
       </header>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-800 text-rose-300 text-xs font-bold">
+        <div className="p-3.5 rounded-md bg-rose-950/40 border border-rose-800/70 text-stats-minus text-xs font-medium">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="p-16 text-center text-neutral-500 text-xs font-bold">
+        <div className="p-16 text-center text-stats-muted text-xs">
           成績データを集計中...
         </div>
       ) : (
         <>
           {/* ─── 基本フィルターエリア ─── */}
-          <section className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col gap-3 shadow-xs">
+          <section className="p-3.5 rounded-md bg-slate-surface border border-slate-border flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-2.5">
           {/* グループ選択 */}
           <div>
-            <label className="text-[11px] font-black text-neutral-400 block mb-1">
+            <label className="text-[11px] font-semibold text-stats-muted block mb-1">
               グループ
             </label>
             <select
               value={selectedGroupId}
               onChange={(e) => handleGroupChange(e.target.value)}
-              className="w-full h-10 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 text-xs text-white font-bold focus:outline-none focus:border-amber-500"
+              className="w-full h-9 bg-slate-bg border border-slate-border rounded-sm px-2.5 text-xs text-stats-text font-medium focus:outline-none focus:border-stats-accent"
             >
               <option value="all">全グループ</option>
               {groups.map((g) => (
@@ -310,13 +313,13 @@ export default function StatsPage() {
 
           {/* ルール選択 */}
           <div>
-            <label className="text-[11px] font-black text-neutral-400 block mb-1">
+            <label className="text-[11px] font-semibold text-stats-muted block mb-1">
               ルール
             </label>
             <select
               value={selectedRuleName}
               onChange={(e) => handleRuleChange(e.target.value)}
-              className="w-full h-10 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 text-xs text-white font-bold focus:outline-none focus:border-amber-500"
+              className="w-full h-9 bg-slate-bg border border-slate-border rounded-sm px-2.5 text-xs text-stats-text font-medium focus:outline-none focus:border-stats-accent"
             >
               <option value="all">全ルール</option>
               {ruleOptions.map((name) => (
@@ -331,13 +334,13 @@ export default function StatsPage() {
         <div className="grid grid-cols-2 gap-2.5 items-center">
           {/* 集計年選択 */}
           <div>
-            <label className="text-[11px] font-black text-neutral-400 block mb-1">
+            <label className="text-[11px] font-semibold text-stats-muted block mb-1">
               集計期間
             </label>
             <select
               value={selectedYear}
               onChange={(e) => handleYearChange(e.target.value)}
-              className="w-full h-10 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 text-xs text-white font-bold focus:outline-none focus:border-amber-500"
+              className="w-full h-9 bg-slate-bg border border-slate-border rounded-sm px-2.5 text-xs text-stats-text font-medium focus:outline-none focus:border-stats-accent"
             >
               <option value="all">全期間</option>
               {yearOptions.map((y) => (
@@ -350,7 +353,7 @@ export default function StatsPage() {
 
           {/* ゲスト表示トグル */}
           <div className="pt-4 flex items-center">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-neutral-300">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-stats-muted hover:text-stats-text">
               <input
                 type="checkbox"
                 checked={includeGuests}
@@ -358,7 +361,7 @@ export default function StatsPage() {
                   setIncludeGuests(e.target.checked);
                   setSelectedGameIds([]);
                 }}
-                className="w-4 h-4 rounded accent-amber-500 cursor-pointer"
+                className="w-4 h-4 rounded-sm accent-stats-accent cursor-pointer"
               />
               <span>ゲストも表示する</span>
             </label>
@@ -382,7 +385,7 @@ export default function StatsPage() {
         setSortBy={setSortBy}
       />
 
-      {/* ─── 詳細成績テーブル (5タブ分割) ─── */}
+      {/* ─── 詳細成績テーブル (6タブ分割) ─── */}
       <StatsDetailsTab
         roundStats={roundStats}
         detailedGameCount={detailedGameCount}
@@ -390,7 +393,7 @@ export default function StatsPage() {
         setActiveDetailTab={setActiveDetailTab}
       />
 
-      {/* ─── 雀風スタイル分析（立直率×副露率） ─── */}
+      {/* ─── 雀風スタイル分析（立直×副露 / 和了×放銃 / 6軸レーダー） ─── */}
       <StyleScatterChart roundStats={roundStats} />
 
       {/* ─── 総合ポイント推移グラフ ─── */}
@@ -421,6 +424,7 @@ export default function StatsPage() {
 
       {/* ─── 対局履歴 ─── */}
       <GameHistoryTable
+        key={historyResetKey}
         effectiveGames={effectiveGames}
         onSelectGame={(id) => setModalGameId(id)}
       />
@@ -435,10 +439,10 @@ export default function StatsPage() {
       )}
 
       {/* ─── 最下部ホーム戻るボタン ─── */}
-      <footer className="pt-3 pb-6 flex justify-center">
+      <footer className="pt-2 pb-6 flex justify-center">
         <Link
           href="/"
-          className="h-12 px-8 rounded-xl bg-neutral-900 hover:bg-neutral-800 active:scale-[0.98] border border-neutral-800 text-neutral-300 hover:text-white font-black text-xs transition-all flex items-center justify-center shadow-xs"
+          className="h-10 px-6 rounded-sm bg-slate-surface hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text font-medium text-xs transition-colors flex items-center justify-center"
         >
           &larr; ホーム画面へ戻る
         </Link>

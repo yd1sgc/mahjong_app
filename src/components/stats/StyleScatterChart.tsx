@@ -3,13 +3,13 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { RoundStatsRow } from '@/lib/mahjong/statsCalc';
-import { calculatePcaStyles, PcaResult } from '@/lib/mahjong/pcaCalc';
+import { calculateStyleRadar, StyleRadarResult } from '@/lib/mahjong/styleRadar';
 
 interface StyleScatterChartProps {
   roundStats: RoundStatsRow[];
 }
 
-type ChartType = 'riichi_furo' | 'agari_houju' | 'pca';
+type ChartType = 'riichi_furo' | 'agari_houju' | 'radar';
 
 export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false);
@@ -33,10 +33,10 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     return found || filteredPlayers[0];
   }, [filteredPlayers, selectedPlayerName]);
 
-  // PCA主成分分析の計算
-  const pcaResult: PcaResult | null = useMemo(() => {
-    if (chartType !== 'pca' || filteredPlayers.length < 3) return null;
-    return calculatePcaStyles(filteredPlayers);
+  // 6軸レーダー算出
+  const radarResult: StyleRadarResult | null = useMemo(() => {
+    if (chartType !== 'radar' || filteredPlayers.length === 0) return null;
+    return calculateStyleRadar(filteredPlayers);
   }, [chartType, filteredPlayers]);
 
   // 各種平均値
@@ -57,8 +57,7 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     };
   }, [filteredPlayers]);
 
-  // SVG座標マッピング設定 (viewBox: 0 0 480 410)
-  // 枠エリア: X 46..446 (幅400), Y 30..360 (高さ330)
+  // 散布図SVG座標マッピング設定 (viewBox: 0 0 480 410)
   const chartConfig = useMemo(() => {
     if (chartType === 'agari_houju') {
       const minX = 6;
@@ -70,10 +69,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
       const avgX = Math.max(46, Math.min(446, mapX(averages.avgHoujuRate)));
       const avgY = Math.max(30, Math.min(360, mapY(averages.avgAgariRate)));
       return {
-        minX,
-        maxX,
-        minY,
-        maxY,
         mapX,
         mapY,
         avgX,
@@ -86,48 +81,14 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
         yMinLabel: '12%',
         yAvgLabel: `${averages.avgAgariRate}%`,
         yMaxLabel: '32%',
-        qTopLeft: '鉄壁好調',
-        qTopRight: '超乱打戦',
-        qBottomLeft: '慎重守備',
-        qBottomRight: '苦戦被弾',
+        qTopLeft: '高和了・低放銃',
+        qTopRight: '高和了・高放銃',
+        qBottomLeft: '低和了・低放銃',
+        qBottomRight: '低和了・高放銃',
       };
     }
 
-    if (chartType === 'pca') {
-      const maxScore = pcaResult ? Math.max(pcaResult.maxAbsScore, 2.5) : 3.0;
-      const minX = -maxScore;
-      const maxX = maxScore;
-      const minY = -maxScore;
-      const maxY = maxScore;
-      const mapX = (score1: number) => 46 + ((score1 - minX) / (maxX - minX)) * 400;
-      const mapY = (score2: number) => 360 - ((score2 - minY) / (maxY - minY)) * 330;
-      const avgX = 246; // 原点 0
-      const avgY = 195; // 原点 0
-      return {
-        minX,
-        maxX,
-        minY,
-        maxY,
-        mapX,
-        mapY,
-        avgX,
-        avgY,
-        xTitle: `PC1: 手役・仕掛け (${pcaResult ? pcaResult.pc1Ratio : 0}%)`,
-        yTitle: `PC2: 参加・粘り (${pcaResult ? pcaResult.pc2Ratio : 0}%)`,
-        xMinLabel: `-${maxScore}`,
-        xAvgLabel: '0',
-        xMaxLabel: `+${maxScore}`,
-        yMinLabel: `-${maxScore}`,
-        yAvgLabel: '0',
-        yMaxLabel: `+${maxScore}`,
-        qTopLeft: '速攻手筋',
-        qTopRight: '面前重厚',
-        qBottomLeft: '守備オリ',
-        qBottomRight: '慎重ダマ',
-      };
-    }
-
-    // デフォルト: riichi_furo
+    // riichi_furo
     const minX = 10;
     const maxX = 45;
     const minY = 5;
@@ -137,10 +98,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     const avgX = Math.max(46, Math.min(446, mapX(averages.avgFuro)));
     const avgY = Math.max(30, Math.min(360, mapY(averages.avgRiichi)));
     return {
-      minX,
-      maxX,
-      minY,
-      maxY,
       mapX,
       mapY,
       avgX,
@@ -153,69 +110,17 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
       yMinLabel: '5%',
       yAvgLabel: `${averages.avgRiichi}%`,
       yMaxLabel: '38%',
-      qTopLeft: '面前リーチ',
-      qTopRight: '超積極',
-      qBottomLeft: '慎重ダマ',
-      qBottomRight: '副露スピード',
+      qTopLeft: '面前立直主体',
+      qTopRight: '立直・副露併用',
+      qBottomLeft: 'ダマ・守備主体',
+      qBottomRight: '副露主体',
     };
-  }, [chartType, averages, pcaResult]);
+  }, [chartType, averages]);
 
   // 各プロット点の座標・衝突回避・ラベル位置計算
   const placedPoints = useMemo(() => {
-    if (chartType === 'pca') {
-      if (!pcaResult) return [];
-      const list = pcaResult.players.map((p) => {
-        const rawCx = chartConfig.mapX(p.pc1);
-        const rawCy = chartConfig.mapY(p.pc2);
-        const cx = Math.max(52, Math.min(440, rawCx));
-        const cy = Math.max(38, Math.min(352, rawCy));
+    if (chartType === 'radar') return [];
 
-        let anchor: 'middle' | 'start' | 'end' = 'middle';
-        let labelDx = 0;
-        if (cx > 415) {
-          anchor = 'end';
-          labelDx = -6;
-        } else if (cx < 78) {
-          anchor = 'start';
-          labelDx = 6;
-        }
-
-        // 基本オフセット: 点の上部
-        const labelDy = cy < 50 ? 15 : -10;
-
-        return {
-          ...p.stats,
-          pc1: p.pc1,
-          pc2: p.pc2,
-          cx,
-          cy,
-          labelDx,
-          labelDy,
-          anchor,
-        };
-      });
-
-      // 衝突回避
-      for (let i = 0; i < list.length; i++) {
-        for (let j = i + 1; j < list.length; j++) {
-          const dx = list[i].cx - list[j].cx;
-          const dy = list[i].cy - list[j].cy;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 26) {
-            if (list[i].cy <= list[j].cy) {
-              list[i].labelDy = -10;
-              list[j].labelDy = 15;
-            } else {
-              list[i].labelDy = 15;
-              list[j].labelDy = -10;
-            }
-          }
-        }
-      }
-      return list;
-    }
-
-    // riichi_furo または agari_houju
     const list = filteredPlayers.map((p) => {
       const rawX = chartType === 'agari_houju' ? p.houjuRate : p.furoRate;
       const rawY = chartType === 'agari_houju' ? p.agariRate : p.riichiRate;
@@ -234,7 +139,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
         labelDx = 6;
       }
 
-      // 基本オフセット: 点の上部 (上端付近なら下部)
       const labelDy = cy < 50 ? 15 : -10;
 
       return {
@@ -247,7 +151,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
       };
     });
 
-    // 衝突回避
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const dx = list[i].cx - list[j].cx;
@@ -266,79 +169,85 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     }
 
     return list;
-  }, [chartType, filteredPlayers, chartConfig, pcaResult]);
+  }, [chartType, filteredPlayers, chartConfig]);
 
-  // タイプ分類
+  // 選択プレイヤーのレーダープロファイル
+  const activeRadarProfile = useMemo(() => {
+    if (!radarResult || !activePlayer) return null;
+    return radarResult.players.find((p) => p.name === activePlayer.name) || radarResult.players[0];
+  }, [radarResult, activePlayer]);
+
+  // タイプ分類（客観的な指標傾向ラベル）
   const getPlayerTypeTitle = (player: RoundStatsRow) => {
     if (chartType === 'agari_houju') {
       const isHighAgari = player.agariRate >= averages.avgAgariRate;
       const isLowHouju = player.houjuRate < averages.avgHoujuRate;
-      if (isHighAgari && isLowHouju) return '鉄壁好調型';
-      if (isHighAgari && !isLowHouju) return '超乱打戦型';
-      if (!isHighAgari && isLowHouju) return '慎重守備型';
-      return '苦戦被弾型';
+      if (isHighAgari && isLowHouju) return '高和了・低放銃型';
+      if (isHighAgari && !isLowHouju) return '高和了・高放銃型';
+      if (!isHighAgari && isLowHouju) return '低和了・低放銃型';
+      return '低和了・高放銃型';
     }
 
-    if (chartType === 'pca') {
-      const pScore = pcaResult?.players.find((item) => item.name === player.name);
-      if (!pScore) return '';
-      if (pScore.pc1 >= 0 && pScore.pc2 >= 0) return '重厚面前攻撃型';
-      if (pScore.pc1 < 0 && pScore.pc2 >= 0) return '速攻手筋参加型';
-      if (pScore.pc1 >= 0 && pScore.pc2 < 0) return '面前ダマ慎重型';
-      return '守備オリ重視型';
+    if (chartType === 'radar') {
+      if (!activeRadarProfile || !radarResult) return '6軸プロファイル';
+      const diffs = activeRadarProfile.scores.map((s, idx) => ({
+        label: radarResult.axes[idx].label,
+        diff: s - radarResult.baseline,
+      }));
+      const strengths = diffs
+        .filter((d) => d.diff >= 6)
+        .sort((a, b) => b.diff - a.diff)
+        .slice(0, 2)
+        .map((d) => d.label);
+      if (strengths.length > 0) {
+        return `${strengths.join('・')} 優位`;
+      }
+      return '平均バランス型';
     }
 
-    // riichi_furo
     if (player.riichiRate >= averages.avgRiichi && player.furoRate < averages.avgFuro) {
-      return '面前リーチ派';
+      return '面前立直主体';
     }
     if (player.riichiRate >= averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '超積極参加派';
+      return '立直・副露併用';
     }
     if (player.riichiRate < averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '副露スピード派';
+      return '副露主体';
     }
-    return '慎重・ダマ派';
+    return 'ダマ・守備主体';
   };
 
   const activeTypeTitle = activePlayer ? getPlayerTypeTitle(activePlayer) : '';
 
-  // スタイル説明文
   const getPlayerTypeDescription = (player: RoundStatsRow) => {
     if (chartType === 'agari_houju') {
       const isHighAgari = player.agariRate >= averages.avgAgariRate;
       const isLowHouju = player.houjuRate < averages.avgHoujuRate;
-      if (isHighAgari && isLowHouju) return '高いアガリ率と低い放銃率を両立する理想的な好成績スタイル';
-      if (isHighAgari && !isLowHouju) return '高いアガリ率を誇る一方、失点も恐れず踏み込むインファイト型';
-      if (!isHighAgari && isLowHouju) return '徹底した失点回避を貫き、守備力で着順をまとめる受けのスタイル';
-      return '放銃が先行しアガリに結びついていない、我慢の展開が続く状態';
+      if (isHighAgari && isLowHouju) return '和了率が母集団平均以上、放銃率が平均未満。';
+      if (isHighAgari && !isLowHouju) return '和了率・放銃率ともに平均以上で手数・失点が大きめ。';
+      if (!isHighAgari && isLowHouju) return '和了率・放銃率ともに平均未満で守備寄りの推移。';
+      return '和了率が平均未満、放銃率が平均以上。';
     }
 
-    if (chartType === 'pca') {
-      const pScore = pcaResult?.players.find((item) => item.name === player.name);
-      if (!pScore) return '';
-      if (pScore.pc1 >= 0 && pScore.pc2 >= 0) return '高い打点力と積極的な局参加を両立する重厚なアグレッシブ派';
-      if (pScore.pc1 < 0 && pScore.pc2 >= 0) return 'スピード仕掛けと手筋を駆使し、手数を稼ぐ実戦的速攻派';
-      if (pScore.pc1 >= 0 && pScore.pc2 < 0) return '面前の手役力を備えつつ、無理な参加を避ける冷静沈着派';
-      return 'リスクを徹底排除し、受けと失点回避に重きを置く守備特化派';
+    if (chartType === 'radar') {
+      return '破線（55）が選択母集団の平均。各軸は標準偏差ベースで正規化（守備のみ放銃率を反転）。';
     }
 
-    // riichi_furo
     if (player.riichiRate >= averages.avgRiichi && player.furoRate < averages.avgFuro) {
-      return '面前で手役を作り、高打点を狙う重厚な攻めが持ち味';
+      return '立直率が平均以上、副露率が平均未満の面前志向。';
     }
     if (player.riichiRate >= averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '立直と副露を自在に使い分け、積極的にアガリに向かう超攻撃型';
+      return '立直率・副露率ともに平均以上で仕掛け・リーチとも積極的。';
     }
     if (player.riichiRate < averages.avgRiichi && player.furoRate >= averages.avgFuro) {
-      return '仕掛けを多用し、打点よりも速度で局を支配するスピード型';
+      return '副露率が平均以上、立直率が平均未満の仕掛け中心。';
     }
-    return 'リーチや副露を抑え、ダマテンや守備を重視する堅実型';
+    return '立直率・副露率ともに平均未満で静観傾向。';
   };
 
   const activeTypeDescription = activePlayer ? getPlayerTypeDescription(activePlayer) : '';
 
-  // 打点の動的閾値（母集団の3分位: 上位1/3・下位1/3）
+  // 打点の動的閾値（母集団の3分位）
   const { highThreshold, lowThreshold } = useMemo(() => {
     if (filteredPlayers.length < 3) {
       return { highThreshold: 7200, lowThreshold: 6500 };
@@ -366,14 +275,12 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     return { highThreshold: high, lowThreshold: low };
   }, [filteredPlayers]);
 
-  // 打点に応じた動的色判定（母集団の上位1/3が赤、中位1/3が黄、下位1/3が緑）
   const getAgariColor = (avgAgari: number) => {
-    if (avgAgari >= highThreshold) return '#f43f5e'; // 赤: 上位1/3 (高打点)
-    if (avgAgari >= lowThreshold) return '#f59e0b';  // 黄: 中位1/3 (標準)
-    return '#10b981';                              // 緑: 下位1/3 (安手)
+    if (avgAgari >= highThreshold) return '#e56b73';
+    if (avgAgari >= lowThreshold) return '#d4a843';
+    return '#4fd1a5';
   };
 
-  // PC対応: マウスホイール横スクロール連動
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (e.deltaY !== 0 && chipsContainerRef.current) {
       e.currentTarget.scrollLeft += e.deltaY;
@@ -392,7 +299,6 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     }
   };
 
-  // 選択プレイヤーを最前面にするためソート（非選択を先に、選択を最後に描画）
   const sortedRenderPoints = useMemo(() => {
     return [...placedPoints].sort((a, b) => {
       const aSel = activePlayer?.name === a.name ? 1 : 0;
@@ -401,424 +307,400 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     });
   }, [placedPoints, activePlayer]);
 
+  // レーダーチャートSVG計算
+  const radarGeometry = useMemo(() => {
+    if (!radarResult || !activeRadarProfile) return null;
+    const cx = 160;
+    const cy = 122;
+    const rMax = 82;
+    const toPoint = (axisIdx: number, scoreVal: number) => {
+      const angle = -Math.PI / 2 + (axisIdx * 2 * Math.PI) / 6;
+      const r = (scoreVal / 100) * rMax;
+      return {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+      };
+    };
+    const buildPoly = (vals: number[]) =>
+      vals
+        .map((v, i) => {
+          const pt = toPoint(i, v);
+          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        })
+        .join(' ');
+
+    const gridPolys = [33, 66, 100].map((lv) => buildPoly([lv, lv, lv, lv, lv, lv]));
+    const baselinePoly = buildPoly(Array(6).fill(radarResult.baseline));
+    const playerPoly = buildPoly(activeRadarProfile.scores);
+    const playerVertices = activeRadarProfile.scores.map((v, i) => toPoint(i, v));
+    const axisLines = radarResult.axes.map((_, i) => toPoint(i, 100));
+    const axisLabels = radarResult.axes.map((ax, i) => {
+      const pt = toPoint(i, 120);
+      let anchor: 'middle' | 'start' | 'end' = 'middle';
+      if (i === 1 || i === 2) anchor = 'start';
+      if (i === 4 || i === 5) anchor = 'end';
+      const dy = i === 0 ? -2 : i === 3 ? 10 : 4;
+      return {
+        label: ax.label,
+        x: pt.x,
+        y: pt.y + dy,
+        anchor,
+      };
+    });
+
+    return {
+      cx,
+      cy,
+      gridPolys,
+      baselinePoly,
+      playerPoly,
+      playerVertices,
+      axisLines,
+      axisLabels,
+    };
+  }, [radarResult, activeRadarProfile]);
+
   return (
-    <section className="rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-xs">
-      {/* アコーディオンヘッダー（開閉トグル） */}
+    <section className="rounded-md bg-slate-surface border border-slate-border overflow-hidden">
+      {/* アコーディオンヘッダー */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full p-4 flex items-center justify-between text-left hover:bg-neutral-850 transition-colors cursor-pointer"
+        className="w-full px-3.5 py-3 flex items-center justify-between text-left hover:bg-slate-elevated transition-colors cursor-pointer"
       >
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-black text-white">雀風スタイル分析</h2>
-        </div>
+        <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+          雀風スタイル分析
+        </h2>
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-neutral-400 font-mono">
+          <span className="text-xs text-stats-muted tabular-nums">
             {isOpen ? '閉じる' : '開く'}
           </span>
           <ChevronDown
-            className={`w-4 h-4 text-neutral-400 transition-transform duration-200 ${
+            className={`w-4 h-4 text-stats-muted transition-transform duration-200 ${
               isOpen ? 'rotate-180' : ''
             }`}
           />
         </div>
       </button>
 
-      {/* アコーディオン開時のみ描画（オンデマンド） */}
       {isOpen && (
-        <div className="border-t border-neutral-800 p-4 flex flex-col gap-3">
-          {/* 上部コントロールバー（3チャート切り替え ＆ 局数フィルター） */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-neutral-800/80">
+        <div className="border-t border-slate-border p-3.5 flex flex-col gap-3">
+          {/* 上部コントロールバー */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-border-subtle">
             {/* グラフ種類タブ */}
-            <div className="flex gap-1 bg-neutral-950 p-1 rounded-xl border border-neutral-800 self-start">
-              <button
-                type="button"
-                onClick={() => setChartType('riichi_furo')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  chartType === 'riichi_furo'
-                    ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                立直 × 副露
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartType('agari_houju')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  chartType === 'agari_houju'
-                    ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                和了 × 放銃
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartType('pca')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  chartType === 'pca'
-                    ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                    : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                主成分分析
-              </button>
+            <div className="flex border-b border-slate-border-subtle self-start">
+              {(
+                [
+                  { id: 'riichi_furo', label: '立直 × 副露' },
+                  { id: 'agari_houju', label: '和了 × 放銃' },
+                  { id: 'radar', label: '6軸レーダー' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setChartType(tab.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                    chartType === tab.id
+                      ? 'border-stats-accent text-stats-text'
+                      : 'border-transparent text-stats-muted hover:text-stats-text'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            {/* 局数フィルター（全員デフォルト / 100+ / 500+ / 1000+） */}
+            {/* 局数フィルター */}
             <div className="flex items-center gap-1.5 self-end sm:self-auto">
-              <span className="text-[10px] text-neutral-400 font-bold">局数:</span>
+              <span className="text-[11px] text-stats-muted font-medium">局数:</span>
               <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setMinKyoku('all')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold transition-all cursor-pointer ${
-                    minKyoku === 'all'
-                      ? 'bg-amber-500 text-neutral-950 font-black'
-                      : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  全員
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMinKyoku('100')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold transition-all cursor-pointer ${
-                    minKyoku === '100'
-                      ? 'bg-amber-500 text-neutral-950 font-black'
-                      : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  100+
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMinKyoku('500')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold transition-all cursor-pointer ${
-                    minKyoku === '500'
-                      ? 'bg-amber-500 text-neutral-950 font-black'
-                      : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  500+
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMinKyoku('1000')}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold transition-all cursor-pointer ${
-                    minKyoku === '1000'
-                      ? 'bg-amber-500 text-neutral-950 font-black'
-                      : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  1000+
-                </button>
+                {(
+                  [
+                    { id: 'all', label: '全員' },
+                    { id: '100', label: '100+' },
+                    { id: '500', label: '500+' },
+                    { id: '1000', label: '1000+' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setMinKyoku(item.id)}
+                    className={`px-2 py-0.5 rounded-sm text-[11px] font-semibold border tabular-nums transition-colors cursor-pointer ${
+                      minKyoku === item.id
+                        ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                        : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
 
-          {filteredPlayers.length === 0 || (chartType === 'pca' && !pcaResult) ? (
-            <div className="py-12 text-center text-xs text-neutral-500 font-bold">
-              {chartType === 'pca'
-                ? '主成分分析には最低3名以上の局データが必要です'
-                : '該当する局データがありません'}
+          {filteredPlayers.length === 0 ? (
+            <div className="py-10 text-center text-xs text-stats-muted">
+              該当する局データがありません
             </div>
           ) : (
             <>
-              {/* 散布図SVGエリア */}
-              <div className="flex justify-center bg-neutral-950 rounded-xl p-2.5 border border-neutral-800">
-                <svg
-                  viewBox="0 0 480 410"
-                  className="w-full max-w-[460px] h-auto select-none overflow-visible"
-                >
-                  {/* 象限背景 */}
-                  <rect
-                    x="46"
-                    y="30"
-                    width={Math.max(0, chartConfig.avgX - 46)}
-                    height={Math.max(0, chartConfig.avgY - 30)}
-                    fill="#3b82f6"
-                    fillOpacity="0.04"
-                  />
-                  <rect
-                    x={chartConfig.avgX}
-                    y="30"
-                    width={Math.max(0, 446 - chartConfig.avgX)}
-                    height={Math.max(0, chartConfig.avgY - 30)}
-                    fill="#ef4444"
-                    fillOpacity="0.04"
-                  />
-                  <rect
-                    x="46"
-                    y={chartConfig.avgY}
-                    width={Math.max(0, chartConfig.avgX - 46)}
-                    height={Math.max(0, 360 - chartConfig.avgY)}
-                    fill="#8b5cf6"
-                    fillOpacity="0.04"
-                  />
-                  <rect
-                    x={chartConfig.avgX}
-                    y={chartConfig.avgY}
-                    width={Math.max(0, 446 - chartConfig.avgX)}
-                    height={Math.max(0, 360 - chartConfig.avgY)}
-                    fill="#10b981"
-                    fillOpacity="0.04"
-                  />
-
-                  {/* 外枠 */}
-                  <rect
-                    x="46"
-                    y="30"
-                    width="400"
-                    height="330"
-                    fill="none"
-                    stroke="#262626"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* 十字平均線 */}
-                  <line
-                    x1="46"
-                    y1={chartConfig.avgY}
-                    x2="446"
-                    y2={chartConfig.avgY}
-                    stroke="#38bdf8"
-                    strokeWidth="1.5"
-                    strokeDasharray="3 3"
-                    opacity="0.7"
-                  />
-                  <line
-                    x1={chartConfig.avgX}
-                    y1="30"
-                    x2={chartConfig.avgX}
-                    y2="360"
-                    stroke="#38bdf8"
-                    strokeWidth="1.5"
-                    strokeDasharray="3 3"
-                    opacity="0.7"
-                  />
-
-                  {/* 象限名（密集プロットと重ならないよう四隅に固定配置） */}
-                  <text
-                    x="56"
-                    y="46"
-                    textAnchor="start"
-                    fontSize="10"
-                    fontWeight="bold"
-                    fill="#60a5fa"
-                    opacity="0.65"
-                  >
-                    {chartConfig.qTopLeft}
-                  </text>
-                  <text
-                    x="436"
-                    y="46"
-                    textAnchor="end"
-                    fontSize="10"
-                    fontWeight="bold"
-                    fill="#f87171"
-                    opacity="0.65"
-                  >
-                    {chartConfig.qTopRight}
-                  </text>
-                  <text
-                    x="56"
-                    y="348"
-                    textAnchor="start"
-                    fontSize="10"
-                    fontWeight="bold"
-                    fill="#a78bfa"
-                    opacity="0.65"
-                  >
-                    {chartConfig.qBottomLeft}
-                  </text>
-                  <text
-                    x="436"
-                    y="348"
-                    textAnchor="end"
-                    fontSize="10"
-                    fontWeight="bold"
-                    fill="#34d399"
-                    opacity="0.65"
-                  >
-                    {chartConfig.qBottomRight}
-                  </text>
-
-                  {/* 軸タイトル（目盛と物理的重なりゼロの独立配置） */}
-                  <text
-                    x="46"
-                    y="18"
-                    textAnchor="start"
-                    fontSize="11"
-                    fontWeight="bold"
-                    fill="#a3a3a3"
-                  >
-                    {chartConfig.yTitle}
-                  </text>
-                  <text
-                    x="446"
-                    y="398"
-                    textAnchor="end"
-                    fontSize="11"
-                    fontWeight="bold"
-                    fill="#a3a3a3"
-                  >
-                    {chartConfig.xTitle}
-                  </text>
-
-                  {/* X軸目盛（y=376: タイトル y=398 と22px分離） */}
-                  <text
-                    x="46"
-                    y="376"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="#737373"
-                    className="font-mono"
-                  >
-                    {chartConfig.xMinLabel}
-                  </text>
-                  <text
-                    x={chartConfig.avgX}
-                    y="376"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="#38bdf8"
-                    fontWeight="bold"
-                    className="font-mono"
-                  >
-                    {chartConfig.xAvgLabel}
-                  </text>
-                  <text
-                    x="446"
-                    y="376"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="#737373"
-                    className="font-mono"
-                  >
-                    {chartConfig.xMaxLabel}
-                  </text>
-
-                  {/* Y軸目盛（x=38: 枠線から8px離し、左端余白8px確保で見切れゼロ） */}
-                  <text
-                    x="38"
-                    y="363"
-                    textAnchor="end"
-                    fontSize="10"
-                    fill="#737373"
-                    className="font-mono"
-                  >
-                    {chartConfig.yMinLabel}
-                  </text>
-                  <text
-                    x="38"
-                    y={chartConfig.avgY + 3}
-                    textAnchor="end"
-                    fontSize="10"
-                    fill="#38bdf8"
-                    fontWeight="bold"
-                    className="font-mono"
-                  >
-                    {chartConfig.yAvgLabel}
-                  </text>
-                  <text
-                    x="38"
-                    y="35"
-                    textAnchor="end"
-                    fontSize="10"
-                    fill="#737373"
-                    className="font-mono"
-                  >
-                    {chartConfig.yMaxLabel}
-                  </text>
-
-                  {/* プロット点（選択プレイヤーを最前面に描画） */}
-                  {sortedRenderPoints.map((p) => {
-                    const isSel = activePlayer?.name === p.name;
-                    const color = getAgariColor(p.avgAgari);
-                    const textX = p.cx + p.labelDx;
-                    const textY = p.cy + p.labelDy;
-
-                    return (
-                      <g
-                        key={p.name}
-                        onClick={() => setSelectedPlayerName(p.name)}
-                        className="cursor-pointer"
-                      >
-                        {isSel && (
-                          <circle
-                            cx={p.cx}
-                            cy={p.cy}
-                            r={9.5}
-                            fill="none"
-                            stroke="#f59e0b"
-                            strokeWidth={2}
-                          />
-                        )}
-                        <circle
-                          cx={p.cx}
-                          cy={p.cy}
-                          r={isSel ? 5.5 : 4.2}
-                          fill={color}
-                          stroke={isSel ? '#ffffff' : '#0a0a0a'}
-                          strokeWidth={isSel ? 2 : 1.2}
+              {chartType === 'radar' && radarGeometry && radarResult ? (
+                <>
+                  {/* 6軸レーダーSVGエリア */}
+                  <div className="flex justify-center bg-slate-bg rounded-sm p-2.5 border border-slate-border">
+                    <svg
+                      viewBox="0 0 320 246"
+                      className="w-full max-w-[320px] h-auto select-none overflow-visible"
+                    >
+                      {radarGeometry.gridPolys.map((pts, idx) => (
+                        <polygon
+                          key={idx}
+                          points={pts}
+                          fill="none"
+                          stroke="#253041"
+                          strokeWidth="1"
                         />
+                      ))}
+                      {radarGeometry.axisLines.map((pt, idx) => (
+                        <line
+                          key={idx}
+                          x1={radarGeometry.cx}
+                          y1={radarGeometry.cy}
+                          x2={pt.x}
+                          y2={pt.y}
+                          stroke="#1d2633"
+                          strokeWidth="1"
+                        />
+                      ))}
+                      {/* 母集団平均（55） */}
+                      <polygon
+                        points={radarGeometry.baselinePoly}
+                        fill="none"
+                        stroke="#8b97a8"
+                        strokeWidth="1.5"
+                        strokeDasharray="4 3"
+                      />
+                      {/* 選択プレイヤー */}
+                      <polygon
+                        points={radarGeometry.playerPoly}
+                        fill="#4fd1a5"
+                        fillOpacity="0.2"
+                        stroke="#4fd1a5"
+                        strokeWidth="2"
+                      />
+                      {radarGeometry.playerVertices.map((pt, idx) => (
+                        <circle
+                          key={idx}
+                          cx={pt.x}
+                          cy={pt.y}
+                          r="3.2"
+                          fill="#4fd1a5"
+                          stroke="#0d1117"
+                          strokeWidth="1.2"
+                        />
+                      ))}
+                      {radarGeometry.axisLabels.map((lbl, idx) => (
                         <text
-                          x={textX}
-                          y={textY}
-                          textAnchor={p.anchor}
-                          fontSize={isSel ? '11' : '9.5'}
-                          fontWeight={isSel ? 'bold' : '600'}
-                          fill={isSel ? '#fbbf24' : '#f5f5f5'}
-                          stroke="#000000"
-                          strokeWidth={3.5}
-                          strokeLinejoin="round"
-                          style={{ paintOrder: 'stroke fill' }}
+                          key={idx}
+                          x={lbl.x}
+                          y={lbl.y}
+                          textAnchor={lbl.anchor}
+                          fontSize="12"
+                          fontWeight="600"
+                          fill="#eef2f6"
                         >
-                          {p.name}
+                          {lbl.label}
                         </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+                      ))}
+                    </svg>
+                  </div>
 
-              {/* 凡例（スマホ幅でも崩れないコンパクト1行レイアウト・動的3分位連動） */}
-              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[11px] text-neutral-400 px-1 border-b border-neutral-800/60 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-300 font-bold">平均打点:</span>
-                  <span className="flex items-center gap-1 font-mono">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shrink-0" />
-                    ≥{highThreshold.toLocaleString()}
-                  </span>
-                  <span className="flex items-center gap-1 font-mono">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block shrink-0" />
-                    {lowThreshold.toLocaleString()}~
-                  </span>
-                  <span className="flex items-center gap-1 font-mono">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shrink-0" />
-                    &lt;{lowThreshold.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 font-mono text-[10px] text-neutral-500 ml-auto">
-                  {chartType === 'pca' && pcaResult && (
-                    <span className="text-amber-400 font-bold bg-neutral-950 px-1.5 py-0.5 rounded border border-neutral-800">
-                      累積説明率: {pcaResult.cumulativeRatio}%
+                  {/* レーダー凡例 */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-stats-muted px-0.5 pb-2 border-b border-slate-border-subtle">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-3 border-t-2 border-stats-plus inline-block" />
+                        <span>選択選手</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-3 border-t border-dashed border-stats-muted inline-block" />
+                        <span>母集団平均</span>
+                      </span>
+                      <span className="text-[11px]">守備: 放銃率の低さ</span>
+                    </div>
+                    <span className="tabular-nums">
+                      対象: <span className="text-stats-text font-semibold">{filteredPlayers.length}</span>名
                     </span>
-                  )}
-                  <span>
-                    対象: <span className="text-white font-bold">{filteredPlayers.length}</span>名
-                  </span>
-                </div>
-              </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* 散布図SVGエリア */}
+                  <div className="flex justify-center bg-slate-bg rounded-sm p-2.5 border border-slate-border">
+                    <svg
+                      viewBox="0 0 480 410"
+                      className="w-full max-w-[460px] h-auto select-none overflow-visible"
+                    >
+                      {/* 外枠 */}
+                      <rect
+                        x="46"
+                        y="30"
+                        width="400"
+                        height="330"
+                        fill="#0d1117"
+                        stroke="#253041"
+                        strokeWidth="1.2"
+                      />
 
-              {/* プレイヤー選択チップ一覧（横スクロール保持 ＋ PCホイール＆左右矢印対応） */}
-              <div className="relative flex items-center group">
+                      {/* 十字平均線 */}
+                      <line
+                        x1="46"
+                        y1={chartConfig.avgY}
+                        x2="446"
+                        y2={chartConfig.avgY}
+                        stroke="#d4a843"
+                        strokeWidth="1.2"
+                        strokeDasharray="3 3"
+                        opacity="0.7"
+                      />
+                      <line
+                        x1={chartConfig.avgX}
+                        y1="30"
+                        x2={chartConfig.avgX}
+                        y2="360"
+                        stroke="#d4a843"
+                        strokeWidth="1.2"
+                        strokeDasharray="3 3"
+                        opacity="0.7"
+                      />
+
+                      {/* 象限ラベル */}
+                      <text x="54" y="46" textAnchor="start" fontSize="10" fontWeight="600" fill="#8b97a8" opacity="0.75">
+                        {chartConfig.qTopLeft}
+                      </text>
+                      <text x="438" y="46" textAnchor="end" fontSize="10" fontWeight="600" fill="#8b97a8" opacity="0.75">
+                        {chartConfig.qTopRight}
+                      </text>
+                      <text x="54" y="348" textAnchor="start" fontSize="10" fontWeight="600" fill="#8b97a8" opacity="0.75">
+                        {chartConfig.qBottomLeft}
+                      </text>
+                      <text x="438" y="348" textAnchor="end" fontSize="10" fontWeight="600" fill="#8b97a8" opacity="0.75">
+                        {chartConfig.qBottomRight}
+                      </text>
+
+                      {/* 軸タイトル */}
+                      <text x="46" y="18" textAnchor="start" fontSize="11" fontWeight="600" fill="#8b97a8">
+                        {chartConfig.yTitle}
+                      </text>
+                      <text x="446" y="398" textAnchor="end" fontSize="11" fontWeight="600" fill="#8b97a8">
+                        {chartConfig.xTitle}
+                      </text>
+
+                      {/* X軸目盛 */}
+                      <text x="46" y="376" textAnchor="middle" fontSize="10" fill="#8b97a8" className="font-mono">
+                        {chartConfig.xMinLabel}
+                      </text>
+                      <text x={chartConfig.avgX} y="376" textAnchor="middle" fontSize="10" fill="#d4a843" fontWeight="600" className="font-mono">
+                        {chartConfig.xAvgLabel}
+                      </text>
+                      <text x="446" y="376" textAnchor="middle" fontSize="10" fill="#8b97a8" className="font-mono">
+                        {chartConfig.xMaxLabel}
+                      </text>
+
+                      {/* Y軸目盛 */}
+                      <text x="38" y="363" textAnchor="end" fontSize="10" fill="#8b97a8" className="font-mono">
+                        {chartConfig.yMinLabel}
+                      </text>
+                      <text x="38" y={chartConfig.avgY + 3} textAnchor="end" fontSize="10" fill="#d4a843" fontWeight="600" className="font-mono">
+                        {chartConfig.yAvgLabel}
+                      </text>
+                      <text x="38" y="35" textAnchor="end" fontSize="10" fill="#8b97a8" className="font-mono">
+                        {chartConfig.yMaxLabel}
+                      </text>
+
+                      {/* プロット点 */}
+                      {sortedRenderPoints.map((p) => {
+                        const isSel = activePlayer?.name === p.name;
+                        const color = getAgariColor(p.avgAgari);
+                        const textX = p.cx + p.labelDx;
+                        const textY = p.cy + p.labelDy;
+
+                        return (
+                          <g
+                            key={p.name}
+                            onClick={() => setSelectedPlayerName(p.name)}
+                            className="cursor-pointer"
+                          >
+                            {isSel && (
+                              <circle
+                                cx={p.cx}
+                                cy={p.cy}
+                                r={9.5}
+                                fill="none"
+                                stroke="#d4a843"
+                                strokeWidth={1.8}
+                              />
+                            )}
+                            <circle
+                              cx={p.cx}
+                              cy={p.cy}
+                              r={isSel ? 5.2 : 4}
+                              fill={color}
+                              stroke={isSel ? '#eef2f6' : '#0d1117'}
+                              strokeWidth={isSel ? 1.8 : 1.2}
+                            />
+                            <text
+                              x={textX}
+                              y={textY}
+                              textAnchor={p.anchor}
+                              fontSize={isSel ? '11' : '9.5'}
+                              fontWeight={isSel ? '700' : '600'}
+                              fill={isSel ? '#d4a843' : '#eef2f6'}
+                              stroke="#0d1117"
+                              strokeWidth={3.5}
+                              strokeLinejoin="round"
+                              style={{ paintOrder: 'stroke fill' }}
+                            >
+                              {p.name}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+
+                  {/* 散布図凡例 */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs text-stats-muted px-0.5 border-b border-slate-border-subtle pb-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-stats-text font-medium">平均打点:</span>
+                      <span className="flex items-center gap-1 tabular-nums">
+                        <span className="w-2.5 h-2.5 rounded-full bg-stats-minus inline-block shrink-0" />
+                        &ge;{highThreshold.toLocaleString()}
+                      </span>
+                      <span className="flex items-center gap-1 tabular-nums">
+                        <span className="w-2.5 h-2.5 rounded-full bg-stats-accent inline-block shrink-0" />
+                        {lowThreshold.toLocaleString()}~
+                      </span>
+                      <span className="flex items-center gap-1 tabular-nums">
+                        <span className="w-2.5 h-2.5 rounded-full bg-stats-plus inline-block shrink-0" />
+                        &lt;{lowThreshold.toLocaleString()}
+                      </span>
+                    </div>
+                    <span className="tabular-nums">
+                      対象: <span className="text-stats-text font-semibold">{filteredPlayers.length}</span>名
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {/* プレイヤー選択チップ一覧 */}
+              <div className="relative flex items-center">
                 <button
                   type="button"
                   onClick={handleScrollLeft}
-                  className="hidden sm:flex absolute left-0 z-10 w-6 h-7 bg-neutral-800/90 hover:bg-neutral-700 text-white rounded-r items-center justify-center shadow-md cursor-pointer"
+                  className="hidden sm:flex absolute left-0 z-10 w-6 h-7 bg-slate-elevated/95 hover:bg-slate-border text-stats-text rounded-r items-center justify-center border border-slate-border cursor-pointer"
                   aria-label="左へスクロール"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -836,10 +718,10 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                         key={p.name}
                         type="button"
                         onClick={() => setSelectedPlayerName(p.name)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-sm text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                           isSel
-                            ? 'bg-amber-500 text-neutral-950 font-black shadow-xs'
-                            : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-750'
+                            ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                            : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
                         }`}
                       >
                         {p.name}
@@ -851,230 +733,152 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
                 <button
                   type="button"
                   onClick={handleScrollRight}
-                  className="hidden sm:flex absolute right-0 z-10 w-6 h-7 bg-neutral-800/90 hover:bg-neutral-700 text-white rounded-l items-center justify-center shadow-md cursor-pointer"
+                  className="hidden sm:flex absolute right-0 z-10 w-6 h-7 bg-slate-elevated/95 hover:bg-slate-border text-stats-text rounded-l items-center justify-center border border-slate-border cursor-pointer"
                   aria-label="右へスクロール"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* 選択プレイヤー詳細カード（チャート種類に応じたスタッツ表示） */}
+              {/* 選択プレイヤー詳細エリア */}
               {activePlayer && (
-                <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                  <div className="mb-2.5 pb-2 border-b border-neutral-800/80">
-                    {/* 1行目: 名前と局数（両端配置で絶対に被らない） */}
+                <div className="p-3 rounded-sm bg-slate-bg border border-slate-border">
+                  <div className="mb-2.5 pb-2 border-b border-slate-border-subtle">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-base font-black text-white">
+                      <h3 className="text-sm font-bold text-stats-text">
                         {activePlayer.name}
                       </h3>
-                      <span className="text-[11px] font-mono text-neutral-400 bg-neutral-900 px-2 py-0.5 rounded border border-neutral-800">
+                      <span className="text-xs tabular-nums text-stats-muted">
                         {activePlayer.kyokuCount}局
                       </span>
                     </div>
 
-                    {/* 2行目: スタイル名バッジ */}
-                    <div className="mt-1.5 flex items-center">
-                      <span className="text-xs font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="text-xs font-semibold text-stats-accent">
                         {activeTypeTitle}
                       </span>
                     </div>
 
-                    {/* 3行目: スタイル解説文 */}
-                    <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                    <p className="text-xs text-stats-muted mt-1 leading-relaxed">
                       {activeTypeDescription}
                     </p>
                   </div>
 
-                  {chartType === 'pca' ? (
-                    <div className="space-y-2">
-                      {/* PCA主成分得点バッジ */}
-                      {(() => {
-                        const pScore = pcaResult?.players.find(
-                          (item) => item.name === activePlayer.name
-                        );
+                  {chartType === 'radar' && radarResult && activeRadarProfile ? (
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
+                      {radarResult.axes.map((ax, idx) => {
+                        const rawVal = activeRadarProfile.rawValues[idx];
+                        const valText =
+                          ax.unit === '点'
+                            ? `${rawVal.toLocaleString()}点`
+                            : `${rawVal.toFixed(1)}%`;
+                        const meanText =
+                          ax.unit === '点'
+                            ? `${ax.mean.toLocaleString()}点`
+                            : `${ax.mean.toFixed(1)}%`;
                         return (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-900 border border-neutral-800 text-xs font-mono">
-                            <span className="text-neutral-400 font-bold">主成分得点:</span>
-                            <div className="flex items-center gap-3">
-                              <span className="text-sky-400 font-bold">
-                                PC1: {pScore && pScore.pc1 > 0 ? '+' : ''}
-                                {pScore ? pScore.pc1 : 0}
-                              </span>
-                              <span className="text-amber-400 font-bold">
-                                PC2: {pScore && pScore.pc2 > 0 ? '+' : ''}
-                                {pScore ? pScore.pc2 : 0}
-                              </span>
-                            </div>
+                          <div
+                            key={ax.key}
+                            className="py-1.5 border-b border-slate-border-subtle flex flex-col"
+                          >
+                            <span className="text-[11px] text-stats-muted">{ax.label}</span>
+                            <span className="text-sm font-semibold tabular-nums text-stats-text">
+                              {valText}
+                            </span>
+                            <span className="text-[10px] text-stats-muted tabular-nums">
+                              平均 {meanText}
+                            </span>
                           </div>
                         );
-                      })()}
-
-                      {/* 主要6指標 */}
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            和了率
-                          </span>
-                          <span className="text-sm font-bold font-mono text-white">
-                            {activePlayer.agariRate}%
-                          </span>
-                        </div>
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            放銃率
-                          </span>
-                          <span className="text-sm font-bold font-mono text-white">
-                            {activePlayer.houjuRate}%
-                          </span>
-                        </div>
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            平均和了打点
-                          </span>
-                          <span
-                            className="text-sm font-bold font-mono"
-                            style={{ color: getAgariColor(activePlayer.avgAgari) }}
-                          >
-                            {activePlayer.avgAgari.toLocaleString()}点
-                          </span>
-                        </div>
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            立直率
-                          </span>
-                          <span className="text-sm font-bold font-mono text-white">
-                            {activePlayer.riichiRate}%
-                          </span>
-                        </div>
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            副露率
-                          </span>
-                          <span className="text-sm font-bold font-mono text-white">
-                            {activePlayer.furoRate}%
-                          </span>
-                        </div>
-                        <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                          <span className="text-[10px] text-neutral-400 block font-bold">
-                            流局聴牌率
-                          </span>
-                          <span className="text-sm font-bold font-mono text-white">
-                            {activePlayer.tenpaiRate}%
-                          </span>
-                        </div>
-                      </div>
+                      })}
                     </div>
                   ) : chartType === 'agari_houju' ? (
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          和了率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">和了率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.agariRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          放銃率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">放銃率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.houjuRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          和銃差
-                        </span>
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">和銃差</span>
                         <span
-                          className={`text-sm font-bold font-mono ${
+                          className={`text-sm font-semibold tabular-nums ${
                             activePlayer.agariHoujuDiff >= 0
-                              ? 'text-sky-400'
-                              : 'text-rose-400'
+                              ? 'text-stats-plus'
+                              : 'text-stats-minus'
                           }`}
                         >
                           {activePlayer.agariHoujuDiff >= 0 ? '+' : ''}
                           {activePlayer.agariHoujuDiff}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          平均和了打点
-                        </span>
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">平均和了打点</span>
                         <span
-                          className="text-sm font-bold font-mono"
+                          className="text-sm font-semibold tabular-nums"
                           style={{ color: getAgariColor(activePlayer.avgAgari) }}
                         >
                           {activePlayer.avgAgari.toLocaleString()}点
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          平均放銃打点
-                        </span>
-                        <span className="text-sm font-bold font-mono text-neutral-300">
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">平均放銃打点</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-muted">
                           {activePlayer.avgHouju.toLocaleString()}点
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          ツモ率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">ツモ率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.tsumoRate}%
                         </span>
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          立直率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">立直率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.riichiRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          副露率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">副露率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.furoRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          平均和了打点
-                        </span>
+                      <div className="py-1 border-b border-slate-border-subtle">
+                        <span className="text-[11px] text-stats-muted block">平均和了打点</span>
                         <span
-                          className="text-sm font-bold font-mono"
+                          className="text-sm font-semibold tabular-nums"
                           style={{ color: getAgariColor(activePlayer.avgAgari) }}
                         >
                           {activePlayer.avgAgari.toLocaleString()}点
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          ダマ和了率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">ダマ和了率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.damaAgariRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          和了率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">和了率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.agariRate}%
                         </span>
                       </div>
-                      <div className="bg-neutral-900 p-2 rounded-lg border border-neutral-800">
-                        <span className="text-[10px] text-neutral-400 block font-bold">
-                          放銃率
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="py-1">
+                        <span className="text-[11px] text-stats-muted block">放銃率</span>
+                        <span className="text-sm font-semibold tabular-nums text-stats-text">
                           {activePlayer.houjuRate}%
                         </span>
                       </div>

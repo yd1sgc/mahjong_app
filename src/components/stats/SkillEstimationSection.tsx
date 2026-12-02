@@ -1,7 +1,7 @@
 /**
  * 実力推定・同卓時対戦分析コンポーネント (SkillEstimationSection.tsx)
  * MMC (mahjong-manage.com) 準拠の統計モデル
- * モノトーン基調・アコーディオン折りたたみ・純粋SVG描画
+ * 公式スタッツ調・アコーディオン折りたたみ・純粋SVG描画
  */
 
 'use client';
@@ -31,7 +31,6 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
   const [showAllOpponents, setShowAllOpponents] = useState<boolean>(false);
 
-  // 有効プレイヤー（未選択時は先頭プレイヤー）
   const activePlayer = useMemo(() => {
     if (allPlayerNames.length === 0) return null;
     if (selectedPlayer && allPlayerNames.includes(selectedPlayer)) {
@@ -40,46 +39,45 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
     return allPlayerNames[0];
   }, [allPlayerNames, selectedPlayer]);
 
-  // トータル実力推定の集計
   const totalSummary: SkillEstimationSummary | null = useMemo(() => {
     if (selectedRuleName === 'all' || !activePlayer) return null;
     return calculateSkillEstimation(effectiveGames, activePlayer);
   }, [selectedRuleName, activePlayer, effectiveGames]);
 
-  // 対戦相手別の同卓時実力比較
   const headToHeadList: HeadToHeadSummary[] = useMemo(() => {
     if (selectedRuleName === 'all' || !activePlayer) return [];
     return calculateHeadToHeadEstimation(effectiveGames, activePlayer);
   }, [selectedRuleName, activePlayer, effectiveGames]);
 
-  // 表示する対戦相手（初期は上位5名）
   const displayedOpponents = useMemo(() => {
     if (showAllOpponents) return headToHeadList;
     return headToHeadList.slice(0, 5);
   }, [headToHeadList, showAllOpponents]);
 
   return (
-    <section className="rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-xs">
+    <section className="rounded-md bg-slate-surface border border-slate-border overflow-hidden">
       {/* アコーディオンヘッダー */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full p-4 flex items-center justify-between text-left hover:bg-neutral-850 transition-colors cursor-pointer"
+        className="w-full px-3.5 py-3 flex items-center justify-between text-left hover:bg-slate-elevated transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-black text-white">実力推定・同卓者分析</h2>
+          <h2 className="text-sm font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+            実力推定・同卓者分析
+          </h2>
           {selectedRuleName !== 'all' && (
-            <span className="text-[11px] font-bold text-neutral-400 bg-neutral-800 px-2 py-0.5 rounded-md">
+            <span className="text-[11px] font-medium text-stats-muted bg-slate-bg border border-slate-border px-2 py-0.5 rounded-sm">
               {selectedRuleName}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-neutral-400 font-mono">
+          <span className="text-xs text-stats-muted tabular-nums">
             {isOpen ? '閉じる' : '開く'}
           </span>
           <ChevronDown
-            className={`w-4 h-4 text-neutral-400 transition-transform duration-200 ${
+            className={`w-4 h-4 text-stats-muted transition-transform duration-200 ${
               isOpen ? 'rotate-180' : ''
             }`}
           />
@@ -88,23 +86,22 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
 
       {/* アコーディオン展開コンテンツ */}
       {isOpen && (
-        <div className="border-t border-neutral-800 p-4 flex flex-col gap-4">
-          {/* ルール未選択時の注意表示 */}
+        <div className="border-t border-slate-border p-3.5 flex flex-col gap-4">
           {selectedRuleName === 'all' ? (
-            <div className="py-8 text-center text-xs text-neutral-400 font-bold leading-relaxed">
+            <div className="py-8 text-center text-xs text-stats-muted leading-relaxed">
               実力推定はウマ・オカが異なるルールを混在集計できません。
               <br />
               上部のフィルターから特定のルールを1つ選択してください。
             </div>
           ) : !activePlayer || !totalSummary ? (
-            <div className="py-8 text-center text-xs text-neutral-500 font-bold">
+            <div className="py-8 text-center text-xs text-stats-muted">
               該当する対局データがありません
             </div>
           ) : (
             <>
-              {/* ─── 分析対象プレイヤー選択チップ ─── */}
+              {/* 分析対象プレイヤー選択チップ */}
               <div>
-                <span className="text-[11px] font-black text-neutral-400 block mb-1.5">
+                <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
                   分析対象プレイヤー
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -115,10 +112,10 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                         key={name}
                         type="button"
                         onClick={() => setSelectedPlayer(name)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-amber-500 text-neutral-950 shadow-xs'
-                            : 'bg-neutral-800 text-neutral-400 hover:text-white'
+                            ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                            : 'bg-slate-bg border-slate-border text-stats-muted hover:text-stats-text'
                         }`}
                       >
                         {name}
@@ -128,48 +125,48 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                 </div>
               </div>
 
-              {/* ─── トータル実力推定カード ─── */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800/80 flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-neutral-800/60 pb-2">
-                  <span className="text-xs font-black text-white">
+              {/* トータル実力推定 */}
+              <div className="p-3 rounded-sm bg-slate-bg border border-slate-border flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-slate-border-subtle pb-2">
+                  <span className="text-xs font-bold text-stats-text">
                     {totalSummary.playerName} の実力推定
                   </span>
-                  <span className="text-[11px] font-mono text-neutral-400">
+                  <span className="text-xs tabular-nums text-stats-muted">
                     {totalSummary.gameCount}戦
                   </span>
                 </div>
 
                 {/* 基本統計量グリッド */}
                 <div className="grid grid-cols-4 gap-2 text-center">
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block font-bold">平均pt</span>
+                  <div className="py-1.5 px-1 border-b border-slate-border-subtle">
+                    <span className="text-[11px] text-stats-muted block">平均pt</span>
                     <span
-                      className={`text-sm font-black font-mono ${
+                      className={`text-sm font-semibold tabular-nums ${
                         totalSummary.avgPt > 0
-                          ? 'text-cyan-400'
+                          ? 'text-stats-plus'
                           : totalSummary.avgPt < 0
-                            ? 'text-rose-400'
-                            : 'text-neutral-200'
+                            ? 'text-stats-minus'
+                            : 'text-stats-text'
                       }`}
                     >
                       {totalSummary.avgPt > 0 ? `+${totalSummary.avgPt.toFixed(2)}` : totalSummary.avgPt.toFixed(2)}
                     </span>
                   </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block font-bold">平均順位</span>
-                    <span className="text-sm font-black font-mono text-neutral-200">
+                  <div className="py-1.5 px-1 border-b border-slate-border-subtle">
+                    <span className="text-[11px] text-stats-muted block">平均順位</span>
+                    <span className="text-sm font-semibold tabular-nums text-stats-text">
                       {totalSummary.avgRank.toFixed(2)}
                     </span>
                   </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block font-bold">標準偏差</span>
-                    <span className="text-sm font-black font-mono text-neutral-200">
+                  <div className="py-1.5 px-1 border-b border-slate-border-subtle">
+                    <span className="text-[11px] text-stats-muted block">標準偏差</span>
+                    <span className="text-sm font-semibold tabular-nums text-stats-text">
                       {totalSummary.stdDev.toFixed(1)}
                     </span>
                   </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block font-bold">標準誤差</span>
-                    <span className="text-sm font-black font-mono text-neutral-400">
+                  <div className="py-1.5 px-1 border-b border-slate-border-subtle">
+                    <span className="text-[11px] text-stats-muted block">標準誤差</span>
+                    <span className="text-sm font-semibold tabular-nums text-stats-muted">
                       &plusmn;{totalSummary.standardError.toFixed(2)}
                     </span>
                   </div>
@@ -177,25 +174,25 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
 
                 {/* 実力確率グリッド */}
                 <div>
-                  <span className="text-[10px] font-bold text-neutral-400 block mb-1">
+                  <span className="text-[11px] font-medium text-stats-muted block mb-1.5">
                     期待収支の達成確率（参考）
                   </span>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
                     {totalSummary.probabilities.map((p) => (
                       <div
                         key={p.targetPt}
-                        className="p-1.5 rounded-lg bg-neutral-900 border border-neutral-800/80"
+                        className="p-1.5 rounded-sm bg-slate-surface border border-slate-border"
                       >
-                        <span className="text-[9px] text-neutral-500 block font-mono">
+                        <span className="text-[10px] text-stats-muted block tabular-nums">
                           &ge; {p.targetPt}pt
                         </span>
                         <span
-                          className={`text-xs font-mono font-black ${
+                          className={`text-xs tabular-nums font-semibold ${
                             p.probability >= 70
-                              ? 'text-cyan-400'
+                              ? 'text-stats-plus'
                               : p.probability >= 50
-                                ? 'text-neutral-200'
-                                : 'text-neutral-500'
+                                ? 'text-stats-text'
+                                : 'text-stats-muted'
                           }`}
                         >
                           {p.probability.toFixed(1)}%
@@ -210,22 +207,22 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                   <SingleDistributionSvgChart
                     curve={totalSummary.curve}
                     mean={totalSummary.avgPt}
-                    color="#06b6d4"
+                    color="#4fd1a5"
                   />
                 </div>
               </div>
 
-              {/* ─── 同卓者別実力比較（VS相手） ─── */}
+              {/* 同卓者別実力比較 */}
               {headToHeadList.length > 0 && (
                 <div className="flex flex-col gap-2.5 pt-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-white">同卓者との実力比較</span>
-                    <span className="text-[10px] font-bold text-neutral-400">
+                    <span className="text-xs font-bold text-stats-text">同卓者との実力比較</span>
+                    <span className="text-[11px] text-stats-muted tabular-nums">
                       全{headToHeadList.length}名
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-col gap-2">
                     {displayedOpponents.map((opp) => (
                       <HeadToHeadCard
                         key={opp.opponentName}
@@ -235,12 +232,11 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
                     ))}
                   </div>
 
-                  {/* もっと見る / 閉じる ボタン */}
                   {headToHeadList.length > 5 && (
                     <button
                       type="button"
                       onClick={() => setShowAllOpponents(!showAllOpponents)}
-                      className="w-full py-2 rounded-xl bg-neutral-800/60 hover:bg-neutral-800 text-neutral-400 hover:text-white text-xs font-bold transition-all cursor-pointer"
+                      className="w-full py-2 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer"
                     >
                       {showAllOpponents
                         ? '上位5名のみ表示'
@@ -257,8 +253,6 @@ export const SkillEstimationSection: React.FC<SkillEstimationSectionProps> = ({
   );
 };
 
-// ─── 対戦相手別カードコンポーネント ───
-
 interface HeadToHeadCardProps {
   data: HeadToHeadSummary;
   myName: string;
@@ -268,22 +262,21 @@ const HeadToHeadCard: React.FC<HeadToHeadCardProps> = ({ data, myName }) => {
   const isSuperior = data.strongerThanOpponentProb >= 50.0;
 
   return (
-    <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800/80 flex flex-col gap-2.5">
-      {/* カードヘッダー */}
+    <div className="p-3 rounded-sm bg-slate-bg border border-slate-border flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-black text-white">VS {data.opponentName}</span>
-          <span className="text-[11px] font-mono text-neutral-400 font-bold">
+          <span className="text-xs font-bold text-stats-text">VS {data.opponentName}</span>
+          <span className="text-[11px] tabular-nums text-stats-muted">
             ({data.gameCount}戦)
           </span>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] text-neutral-400 font-bold">優位確率</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-stats-muted">優位確率</span>
           <span
-            className={`px-1.5 py-0.5 rounded text-xs font-mono font-black ${
+            className={`px-1.5 py-0.5 rounded-sm text-xs tabular-nums font-semibold border ${
               isSuperior
-                ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/50'
-                : 'bg-rose-950/80 text-rose-300 border border-rose-800/50'
+                ? 'bg-slate-surface text-stats-plus border-stats-plus/50'
+                : 'bg-slate-surface text-stats-minus border-stats-minus/50'
             }`}
           >
             {data.strongerThanOpponentProb.toFixed(1)}%
@@ -291,59 +284,51 @@ const HeadToHeadCard: React.FC<HeadToHeadCardProps> = ({ data, myName }) => {
         </div>
       </div>
 
-      {/* 成績対比テーブル */}
-      <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800/60">
-          <span className="text-[10px] text-cyan-400 font-bold font-sans truncate mr-1">
+      <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-slate-surface border border-slate-border-subtle">
+          <span className="text-[11px] text-stats-plus font-medium truncate mr-1">
             {myName}
           </span>
           <div className="text-right">
-            <span
-              className={`font-black ${data.myAvgPt >= 0 ? 'text-cyan-400' : 'text-rose-400'}`}
-            >
+            <span className={`font-semibold ${data.myAvgPt >= 0 ? 'text-stats-plus' : 'text-stats-minus'}`}>
               {data.myAvgPt >= 0 ? `+${data.myAvgPt.toFixed(1)}` : data.myAvgPt.toFixed(1)}
             </span>
-            <span className="text-[10px] text-neutral-400 ml-1">
+            <span className="text-[11px] text-stats-muted ml-1">
               ({data.myAvgRank.toFixed(2)})
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800/60">
-          <span className="text-[10px] text-rose-400 font-bold font-sans truncate mr-1">
+        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-sm bg-slate-surface border border-slate-border-subtle">
+          <span className="text-[11px] text-stats-minus font-medium truncate mr-1">
             {data.opponentName}
           </span>
           <div className="text-right">
             <span
-              className={`font-black ${data.opponentAvgPt >= 0 ? 'text-cyan-400' : 'text-rose-400'}`}
+              className={`font-semibold ${data.opponentAvgPt >= 0 ? 'text-stats-plus' : 'text-stats-minus'}`}
             >
               {data.opponentAvgPt >= 0
                 ? `+${data.opponentAvgPt.toFixed(1)}`
                 : data.opponentAvgPt.toFixed(1)}
             </span>
-            <span className="text-[10px] text-neutral-400 ml-1">
+            <span className="text-[11px] text-stats-muted ml-1">
               ({data.opponentAvgRank.toFixed(2)})
             </span>
           </div>
         </div>
       </div>
 
-      {/* 同卓時2曲線重なりSVGチャート */}
       <div className="pt-0.5">
         <DualDistributionSvgChart
           curve1={data.myCurve}
           curve2={data.opponentCurve}
-          color1="#06b6d4"
-          color2="#f43f5e"
-          label1={myName}
-          label2={data.opponentName}
+          color1="#4fd1a5"
+          color2="#e56b73"
         />
       </div>
     </div>
   );
 };
-
-// ─── 単一正規分布SVGチャート ───
 
 interface SingleDistributionSvgChartProps {
   curve: { x: number; y: number }[];
@@ -390,64 +375,36 @@ const SingleDistributionSvgChart: React.FC<SingleDistributionSvgChartProps> = ({
   return (
     <div className="w-full flex justify-center">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[420px] h-auto select-none">
-        {/* ベース軸 */}
         <line
           x1={pad.left}
           y1={pad.top + plotH}
           x2={width - pad.right}
           y2={pad.top + plotH}
-          stroke="#404040"
+          stroke="#253041"
           strokeWidth="1"
         />
-
-        {/* 0pt基準線 */}
         <line
           x1={zeroX}
           y1={pad.top}
           x2={zeroX}
           y2={pad.top + plotH}
-          stroke="#525252"
+          stroke="#253041"
           strokeDasharray="2 2"
           strokeWidth="1"
         />
-        <text
-          x={zeroX}
-          y={height - 6}
-          fill="#737373"
-          fontSize="9"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
+        <text x={zeroX} y={height - 6} fill="#8b97a8" fontSize="9" textAnchor="middle" fontFamily="monospace">
           0
         </text>
-
-        {/* -10, +10 目盛 */}
-        <text
-          x={pad.left}
-          y={height - 6}
-          fill="#525252"
-          fontSize="9"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
+        <text x={pad.left} y={height - 6} fill="#8b97a8" fontSize="9" textAnchor="middle" fontFamily="monospace">
           -10
         </text>
-        <text
-          x={width - pad.right}
-          y={height - 6}
-          fill="#525252"
-          fontSize="9"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
+        <text x={width - pad.right} y={height - 6} fill="#8b97a8" fontSize="9" textAnchor="middle" fontFamily="monospace">
           +10
         </text>
 
-        {/* 塗りつぶし & 曲線 */}
-        <path d={areaD} fill={color} fillOpacity="0.12" />
+        <path d={areaD} fill={color} fillOpacity="0.14" />
         <path d={pathD} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
 
-        {/* 平均値マーカー */}
         <line
           x1={meanX}
           y1={pad.top}
@@ -462,15 +419,11 @@ const SingleDistributionSvgChart: React.FC<SingleDistributionSvgChartProps> = ({
   );
 };
 
-// ─── 同卓時2曲線重なりSVGチャート ───
-
 interface DualDistributionSvgChartProps {
   curve1: { x: number; y: number }[];
   curve2: { x: number; y: number }[];
   color1: string;
   color2: string;
-  label1: string;
-  label2: string;
 }
 
 const DualDistributionSvgChart: React.FC<DualDistributionSvgChartProps> = ({
@@ -478,8 +431,6 @@ const DualDistributionSvgChart: React.FC<DualDistributionSvgChartProps> = ({
   curve2,
   color1,
   color2,
-  label1,
-  label2,
 }) => {
   const width = 360;
   const height = 100;
@@ -528,44 +479,32 @@ const DualDistributionSvgChart: React.FC<DualDistributionSvgChartProps> = ({
   return (
     <div className="w-full flex justify-center">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[420px] h-auto select-none">
-        {/* ベース軸 */}
         <line
           x1={pad.left}
           y1={pad.top + plotH}
           x2={width - pad.right}
           y2={pad.top + plotH}
-          stroke="#333333"
+          stroke="#253041"
           strokeWidth="1"
         />
-
-        {/* 0pt基準線 */}
         <line
           x1={zeroX}
           y1={pad.top}
           x2={zeroX}
           y2={pad.top + plotH}
-          stroke="#404040"
+          stroke="#253041"
           strokeDasharray="2 2"
           strokeWidth="1"
         />
-        <text
-          x={zeroX}
-          y={height - 5}
-          fill="#525252"
-          fontSize="8"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
+        <text x={zeroX} y={height - 5} fill="#8b97a8" fontSize="8" textAnchor="middle" fontFamily="monospace">
           0
         </text>
 
-        {/* 曲線1（自分） */}
-        <path d={areaD1} fill={color1} fillOpacity="0.10" />
-        <path d={pathD1} fill="none" stroke={color1} strokeWidth="1.5" strokeLinecap="round" />
+        <path d={areaD1} fill={color1} fillOpacity="0.12" />
+        <path d={pathD1} fill="none" stroke={color1} strokeWidth="1.6" strokeLinecap="round" />
 
-        {/* 曲線2（相手） */}
-        <path d={areaD2} fill={color2} fillOpacity="0.10" />
-        <path d={pathD2} fill="none" stroke={color2} strokeWidth="1.5" strokeLinecap="round" />
+        <path d={areaD2} fill={color2} fillOpacity="0.12" />
+        <path d={pathD2} fill="none" stroke={color2} strokeWidth="1.6" strokeLinecap="round" />
       </svg>
     </div>
   );

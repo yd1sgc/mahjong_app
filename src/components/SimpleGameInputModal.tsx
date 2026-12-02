@@ -150,12 +150,14 @@ export function SimpleGameInputModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-xs">
-      <div className="w-full max-w-lg bg-neutral-900 border-t sm:border border-neutral-800 rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[95dvh] overflow-y-auto">
+      <div className="w-full max-w-lg bg-slate-surface border-t sm:border border-slate-border rounded-t-md sm:rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[95dvh] overflow-y-auto">
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-border pb-3">
           <div>
-            <h3 className="text-base font-black text-white">結果のみ入力（簡易スコア記録）</h3>
-            <p className="text-xs text-neutral-400 font-bold mt-0.5">
+            <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+              結果のみ入力（簡易スコア記録）
+            </h3>
+            <p className="text-xs text-stats-muted mt-1 pl-3">
               ルール: {ruleName}
             </p>
           </div>
@@ -163,7 +165,7 @@ export function SimpleGameInputModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 text-neutral-400 hover:text-white text-sm font-bold"
+              className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
             >
               ✕
             </button>
@@ -173,49 +175,44 @@ export function SimpleGameInputModal({
         {/* 完了画面 */}
         {savedResult ? (
           <div className="flex flex-col gap-4 py-2">
-            <div className="p-4 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-center">
-              <span className="text-xs font-black text-emerald-400 block mb-1">
+            <div className="p-4 rounded-sm bg-slate-bg border border-stats-plus/50 text-center">
+              <span className="text-xs font-semibold text-stats-plus block mb-1">
                 記録完了
               </span>
-              <p className="text-base font-black text-white">
+              <p className="text-base font-bold text-stats-text">
                 対局結果を正常に保存しました
               </p>
             </div>
 
-            {/* 結果一覧テーブル */}
-            <div className="flex flex-col gap-1.5 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
+            <div className="flex flex-col divide-y divide-slate-border-subtle bg-slate-bg rounded-sm border border-slate-border">
               {savedResult.settlements.map((item) => (
                 <div
                   key={item.seat}
-                  className="flex items-center justify-between py-2 px-3 rounded-lg bg-neutral-900/60 border border-neutral-800/80"
+                  className="flex items-center justify-between py-2.5 px-3"
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`w-6 h-6 rounded flex items-center justify-center text-xs font-black ${
+                      className={`w-6 h-6 rounded-sm flex items-center justify-center text-xs font-semibold border tabular-nums ${
                         item.rank === 1
-                          ? 'bg-amber-500 text-black'
-                          : item.rank === 2
-                          ? 'bg-neutral-300 text-black'
-                          : item.rank === 3
-                          ? 'bg-amber-800 text-white'
-                          : 'bg-neutral-700 text-white'
+                          ? 'bg-slate-elevated border-stats-accent text-stats-accent'
+                          : 'bg-slate-surface border-slate-border text-stats-muted'
                       }`}
                     >
                       {item.rank}
                     </span>
-                    <span className="text-sm font-black text-white">{item.player}</span>
+                    <span className="text-sm font-semibold text-stats-text">{item.player}</span>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm font-bold text-neutral-300">
+                  <div className="flex items-center gap-4 tabular-nums">
+                    <span className="text-sm text-stats-muted">
                       {item.score.toLocaleString()}点
                     </span>
                     <span
-                      className={`text-sm font-black w-16 text-right ${
+                      className={`text-sm font-semibold w-16 text-right ${
                         item.point > 0
-                          ? 'text-cyan-400'
+                          ? 'text-stats-plus'
                           : item.point < 0
-                          ? 'text-rose-400'
-                          : 'text-neutral-300'
+                          ? 'text-stats-minus'
+                          : 'text-stats-muted'
                       }`}
                     >
                       {item.point > 0 ? `+${item.point.toFixed(1)}` : item.point.toFixed(1)}pt
@@ -225,11 +222,10 @@ export function SimpleGameInputModal({
               ))}
             </div>
 
-            {/* 完了アクション導線 */}
             <div className="flex flex-col gap-2 pt-2">
               <Link
                 href="/stats"
-                className="h-12 rounded-xl bg-neutral-800 hover:bg-neutral-750 text-white font-black text-sm flex items-center justify-center transition-colors shadow-xs"
+                className="h-11 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-text font-medium text-sm flex items-center justify-center transition-colors"
               >
                 成績集計を見る
               </Link>
@@ -239,7 +235,7 @@ export function SimpleGameInputModal({
                   setSavedResult(null);
                   onClose();
                 }}
-                className="h-12 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-sm transition-colors shadow-md"
+                className="h-11 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent text-stats-accent font-semibold text-sm transition-colors cursor-pointer"
               >
                 完了（ホームへ戻る）
               </button>
@@ -247,33 +243,31 @@ export function SimpleGameInputModal({
           </div>
         ) : (
           /* 入力フォーム画面 */
-          <div className="flex flex-col gap-4">
-            {/* 対局日時指定 */}
-            <div className="flex items-center justify-between bg-neutral-950 p-2.5 rounded-xl border border-neutral-800">
-              <label className="text-xs font-black text-neutral-300">対局日時</label>
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between bg-slate-bg p-2.5 rounded-sm border border-slate-border">
+              <label className="text-xs font-semibold text-stats-muted">対局日時</label>
               <input
                 type="datetime-local"
                 value={playedAt}
                 onChange={(e) => setPlayedAt(e.target.value)}
-                className="bg-neutral-900 border border-neutral-750 rounded-lg px-2 py-1 text-xs text-white font-bold focus:outline-none focus:border-amber-500"
+                className="bg-slate-surface border border-slate-border rounded-sm px-2 py-1 text-xs text-stats-text font-medium tabular-nums focus:outline-none focus:border-stats-accent"
               />
             </div>
 
-            {/* 合計点数バリデーションインジケーター */}
             <div
-              className={`p-3 rounded-xl border flex items-center justify-between font-black text-xs sm:text-sm ${
+              className={`p-3 rounded-sm border flex items-center justify-between font-semibold text-xs sm:text-sm tabular-nums ${
                 isValidTotal
-                  ? 'bg-emerald-950/40 border-emerald-500/60 text-emerald-300'
-                  : 'bg-rose-950/40 border-rose-500/60 text-rose-300'
+                  ? 'bg-slate-bg border-stats-plus/50 text-stats-plus'
+                  : 'bg-rose-950/40 border-rose-800/70 text-stats-minus'
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-current animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-current" />
                 <span>合計: {totalScore.toLocaleString()}点</span>
               </div>
               <div>
                 {isValidTotal ? (
-                  <span className="font-black text-emerald-400">適正 (100,000点)</span>
+                  <span>適正 (100,000点)</span>
                 ) : remainder > 0 ? (
                   <span>残り: +{remainder.toLocaleString()}点</span>
                 ) : (
@@ -282,8 +276,7 @@ export function SimpleGameInputModal({
               </div>
             </div>
 
-            {/* プレイヤー4名のスコア入力カード */}
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               {players.map((p) => {
                 const preview = settlementPreview?.find((s) => s.seat === p.seat);
                 const currentScore = scores[p.seat] ?? 25000;
@@ -291,28 +284,27 @@ export function SimpleGameInputModal({
                 return (
                   <div
                     key={p.seat}
-                    className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col gap-2"
+                    className="p-3 bg-slate-bg border border-slate-border rounded-sm flex flex-col gap-2"
                   >
-                    {/* プレイヤー名・席・暫定ptプレビュー */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300">
+                        <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-sm bg-slate-surface border border-slate-border text-stats-muted">
                           {SEAT_LABELS[p.seat - 1]}
                         </span>
-                        <span className="text-sm font-black text-white">{p.playerName}</span>
+                        <span className="text-sm font-semibold text-stats-text">{p.playerName}</span>
                       </div>
                       {preview && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-amber-400">
+                        <div className="flex items-center gap-2 tabular-nums">
+                          <span className="text-xs font-semibold text-stats-accent">
                             {preview.rank}位
                           </span>
                           <span
-                            className={`text-xs font-black px-1.5 py-0.5 rounded bg-neutral-900 ${
+                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-sm bg-slate-surface border border-slate-border-subtle ${
                               preview.point > 0
-                                ? 'text-cyan-400'
+                                ? 'text-stats-plus'
                                 : preview.point < 0
-                                ? 'text-rose-400'
-                                : 'text-neutral-300'
+                                ? 'text-stats-minus'
+                                : 'text-stats-muted'
                             }`}
                           >
                             {preview.point > 0 ? `+${preview.point.toFixed(1)}` : preview.point.toFixed(1)}pt
@@ -321,41 +313,40 @@ export function SimpleGameInputModal({
                       )}
                     </div>
 
-                    {/* スコア数値入力 + クイック調整ボタン */}
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
                         step={100}
                         value={currentScore}
                         onChange={(e) => setScoreDirect(p.seat, parseInt(e.target.value, 10) || 0)}
-                        className="w-28 sm:w-32 h-10 bg-neutral-900 border border-neutral-750 rounded-lg px-2 text-right text-base font-mono font-black text-white focus:outline-none focus:border-amber-500"
+                        className="w-28 sm:w-32 h-9 bg-slate-surface border border-slate-border rounded-sm px-2 text-right text-sm font-mono tabular-nums font-semibold text-stats-text focus:outline-none focus:border-stats-accent"
                       />
                       <div className="flex-1 flex gap-1 items-center justify-end">
                         <button
                           type="button"
                           onClick={() => updateScore(p.seat, 1000)}
-                          className="h-10 px-2 sm:px-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-[11px] font-black text-neutral-200"
+                          className="h-9 px-2 sm:px-2.5 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-[11px] font-medium text-stats-text cursor-pointer"
                         >
                           +1k
                         </button>
                         <button
                           type="button"
                           onClick={() => updateScore(p.seat, 10000)}
-                          className="h-10 px-2 sm:px-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-[11px] font-black text-neutral-200"
+                          className="h-9 px-2 sm:px-2.5 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-[11px] font-medium text-stats-text cursor-pointer"
                         >
                           +10k
                         </button>
                         <button
                           type="button"
                           onClick={() => updateScore(p.seat, -1000)}
-                          className="h-10 px-2 sm:px-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-[11px] font-black text-neutral-200"
+                          className="h-9 px-2 sm:px-2.5 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-[11px] font-medium text-stats-text cursor-pointer"
                         >
                           -1k
                         </button>
                         <button
                           type="button"
                           onClick={() => updateScore(p.seat, -10000)}
-                          className="h-10 px-2 sm:px-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-[11px] font-black text-neutral-200"
+                          className="h-9 px-2 sm:px-2.5 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-[11px] font-medium text-stats-text cursor-pointer"
                         >
                           -10k
                         </button>
@@ -366,12 +357,11 @@ export function SimpleGameInputModal({
               })}
             </div>
 
-            {/* アクションボタン */}
-            <div className="flex gap-2 pt-2 border-t border-neutral-800">
+            <div className="flex gap-2 pt-2 border-t border-slate-border">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 h-12 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-bold transition-colors"
+                className="flex-1 h-10 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer"
               >
                 キャンセル
               </button>
@@ -379,10 +369,10 @@ export function SimpleGameInputModal({
                 type="button"
                 disabled={!isValidTotal || saving}
                 onClick={handleSave}
-                className={`flex-2 h-12 rounded-xl text-xs font-black shadow-md transition-all ${
+                className={`flex-2 h-10 rounded-sm text-xs font-semibold border transition-colors ${
                   isValidTotal && !saving
-                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer active:scale-[0.98]'
-                    : 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                    ? 'bg-slate-elevated hover:bg-slate-border border-stats-plus/70 text-stats-plus cursor-pointer'
+                    : 'bg-slate-bg border-slate-border-subtle text-stats-muted/50 cursor-not-allowed'
                 }`}
               >
                 {saving ? '保存中...' : '結果を記録して確定'}
