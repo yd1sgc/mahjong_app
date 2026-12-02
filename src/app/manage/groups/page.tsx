@@ -74,41 +74,31 @@ export default function GroupsManagePage() {
     try {
       setLoading(true);
 
-      // 1. 全メンバー取得（アーカイブ含む）
-      const { data: memData } = await supabase
-        .from('members')
-        .select('*')
-        .order('member_name');
+      const [
+        { data: memData },
+        { data: grpData },
+        { data: gmData },
+        { data: rData },
+      ] = await Promise.all([
+        supabase.from('members').select('*').order('member_name'),
+        supabase.from('groups').select('*').eq('is_archived', 0),
+        supabase.from('group_memberships').select('group_id, member_id'),
+        supabase.from('rule_templates').select('*').eq('is_archived', 0),
+      ]);
+
       if (memData) setMembers(memData);
-
-      // 2. 有効グループ取得
-      const { data: grpData } = await supabase
-        .from('groups')
-        .select('*')
-        .eq('is_archived', 0);
       if (grpData) setGroups(grpData);
-
-      // 3. グループメンバーシップ取得
-      const { data: gmData } = await supabase
-        .from('group_memberships')
-        .select('group_id, member_id');
       if (gmData) setGroupMemberships(gmData as GroupMembership[]);
-
-      // 4. ルール取得（グループ作成用）
-      const { data: rData } = await supabase
-        .from('rule_templates')
-        .select('*')
-        .eq('is_archived', 0);
       if (rData) {
         setRules(rData);
-        if (rData.length > 0 && !selectedRuleId) {
-          setSelectedRuleId(rData[0].rule_id);
+        if (rData.length > 0) {
+          setSelectedRuleId((prev) => prev || rData[0].rule_id);
         }
       }
     } finally {
       setLoading(false);
     }
-  }, [selectedRuleId]);
+  }, []);
 
   useEffect(() => {
     loadData();

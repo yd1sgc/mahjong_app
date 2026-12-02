@@ -137,10 +137,30 @@ export function useStatsData(): UseStatsDataReturn {
         });
       }
 
+      // 参加者・座席をID単位で事前グルーピング（O(N+M)化）
+      const partsByGameId = new Map<string, GameParticipantRow[]>();
+      for (const p of partList) {
+        const list = partsByGameId.get(p.game_id);
+        if (list) {
+          list.push(p);
+        } else {
+          partsByGameId.set(p.game_id, [p]);
+        }
+      }
+
+      const seatsByRoundId = new Map<string, RoundSeatRow[]>();
+      for (const s of seatsList) {
+        const list = seatsByRoundId.get(s.round_id);
+        if (list) {
+          list.push(s);
+        } else {
+          seatsByRoundId.set(s.round_id, [s]);
+        }
+      }
+
       // GameData へマッピング
       const mappedGames: GameData[] = gamesList.map((g) => {
-        const parts = partList
-          .filter((p) => p.game_id === g.game_id)
+        const parts = [...(partsByGameId.get(g.game_id) ?? [])]
           .sort((a, b) => a.seat - b.seat)
           .map((p) => ({
             seat: p.seat,
@@ -166,8 +186,7 @@ export function useStatsData(): UseStatsDataReturn {
 
       // RoundData へマッピング
       const mappedRounds: RoundData[] = roundsList.map((r) => {
-        const seats = seatsList
-          .filter((s) => s.round_id === r.round_id)
+        const seats = [...(seatsByRoundId.get(r.round_id) ?? [])]
           .sort((a, b) => a.seat - b.seat)
           .map((s) => ({
             seat: s.seat,

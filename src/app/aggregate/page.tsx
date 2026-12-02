@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAggregateData, GameItem } from '@/hooks/useAggregateData';
 
@@ -56,44 +56,53 @@ export default function AggregatePage() {
     );
   };
 
-  // 選択試合に基づく集計計算
-  const selectedGames = games.filter((g) => selectedGameIds.includes(g.game_id));
+  // 選択試合に基づく集計計算（選択状態が変わった時のみ再計算）
+  const { selectedGames, aggregatedPlayers, totalPtSum, isZeroSumValid } = useMemo(() => {
+    const selectedIdSet = new Set(selectedGameIds);
+    const filteredGames = games.filter((g) => selectedIdSet.has(g.game_id));
 
-  const playerMap = new Map<string, PlayerAggregate>();
+    const playerMap = new Map<string, PlayerAggregate>();
 
-  for (const g of selectedGames) {
-    for (const p of g.participants) {
-      if (!playerMap.has(p.name)) {
-        playerMap.set(p.name, {
-          name: p.name,
-          games: 0,
-          totalPt: 0,
-          avgRank: 0,
-          ranks: [0, 0, 0, 0],
-        });
-      }
-      const item = playerMap.get(p.name)!;
-      item.games += 1;
-      item.totalPt += p.point;
-      if (p.rank >= 1 && p.rank <= 4) {
-        item.ranks[p.rank - 1] += 1;
+    for (const g of filteredGames) {
+      for (const p of g.participants) {
+        if (!playerMap.has(p.name)) {
+          playerMap.set(p.name, {
+            name: p.name,
+            games: 0,
+            totalPt: 0,
+            avgRank: 0,
+            ranks: [0, 0, 0, 0],
+          });
+        }
+        const item = playerMap.get(p.name)!;
+        item.games += 1;
+        item.totalPt += p.point;
+        if (p.rank >= 1 && p.rank <= 4) {
+          item.ranks[p.rank - 1] += 1;
+        }
       }
     }
-  }
 
-  const aggregatedPlayers: PlayerAggregate[] = Array.from(playerMap.values())
-    .map((p) => ({
-      ...p,
-      avgRank:
-        p.games > 0
-          ? (p.ranks[0] * 1 + p.ranks[1] * 2 + p.ranks[2] * 3 + p.ranks[3] * 4) / p.games
-          : 0,
-    }))
-    .sort((a, b) => b.totalPt - a.totalPt);
+    const sortedPlayers: PlayerAggregate[] = Array.from(playerMap.values())
+      .map((p) => ({
+        ...p,
+        avgRank:
+          p.games > 0
+            ? (p.ranks[0] * 1 + p.ranks[1] * 2 + p.ranks[2] * 3 + p.ranks[3] * 4) / p.games
+            : 0,
+      }))
+      .sort((a, b) => b.totalPt - a.totalPt);
 
-  // 合計ポイント検算（ゼロ和チェック）
-  const totalPtSum = aggregatedPlayers.reduce((sum, p) => sum + p.totalPt, 0);
-  const isZeroSumValid = Math.abs(totalPtSum) < 0.05;
+    // 合計ポイント検算（ゼロ和チェック）
+    const sumPt = sortedPlayers.reduce((sum, p) => sum + p.totalPt, 0);
+
+    return {
+      selectedGames: filteredGames,
+      aggregatedPlayers: sortedPlayers,
+      totalPtSum: sumPt,
+      isZeroSumValid: Math.abs(sumPt) < 0.05,
+    };
+  }, [games, selectedGameIds]);
 
   // 結果コピー
   const handleCopy = async () => {

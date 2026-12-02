@@ -54,6 +54,259 @@ export function getClosestWinner(players: string[], loser: string, winners: stri
   return [...winners].sort((a, b) => distance(a) - distance(b))[0];
 }
 
+interface RoundStepInput {
+  players: string[];
+  scores: Record<string, number>;
+  roundIdx: number;
+  honba: number;
+  riichiStick: number;
+  round: RoundRecord;
+  ruleConfig: RuleConfig;
+}
+
+interface RoundStepResult {
+  dealer: string;
+  kyokuName: string;
+  startHonba: number;
+  startRiichi: number;
+  scoresBefore: Record<string, number>;
+  scoresAfter: Record<string, number>;
+  nextRoundIdx: number;
+  nextHonba: number;
+  nextRiichiStick: number;
+}
+
+/**
+ * 1局分の点数移動・供託精算・連荘/本場更新を非破壊で算出する共通純粋関数
+ */
+function applyRoundStep({
+  players,
+  scores,
+  roundIdx,
+  honba,
+  riichiStick,
+  round,
+  ruleConfig,
+}: RoundStepInput): RoundStepResult {
+  const dealer = players[roundIdx % 4];
+  const kyokuName = getRoundName(roundIdx);
+  const startRiichi = riichiStick;
+  const startHonba = honba;
+  const scoresBefore = { ...scores };
+  const nextScores = { ...scores };
+
+  const detailCfg = ruleConfig.detail || {};
+  const honbaPt = detailCfg.honba_pt ?? 300;
+  const riichiPt = detailCfg.riichi_pt ?? 1000;
+
+  let nextRiichiStick = riichiStick;
+
+  // 当該局のリーチ宣言棒の供託処理
+  const roundRiichi = round.riichi || [];
+  for (const p of roundRiichi) {
+    if (p in nextScores) {
+      nextScores[p] -= riichiPt;
+      nextRiichiStick += 1;
+    }
+  }
+
+  let dealerContinues = false;
+  const winType = round.win_type;
+  const winner = round.winner || '';
+  const loser = round.loser || '';
+  const score = round.score || 0;
+
+  switch (winType) {
+    case 'ron': {
+      const total = score + honba * honbaPt;
+      if (loser in nextScores) {
+        nextScores[loser] -= total;
+      }
+      if (winner in nextScores) {
+        nextScores[winner] += total + nextRiichiStick * riichiPt;
+      }
+      nextRiichiStick = 0;
+      if (winner === dealer) {
+        dealerContinues = true;
+      }
+      break;
+    }
+
+    case 'tsumo': {
+      const honbaEach = honba * Math.floor(honbaPt / 3);
+      if (winner === dealer) {
+        // 親ツモ: 子3名が均等に支払い
+        const each = Math.floor(score / 3) + honbaEach;
+        for (const p of players) {
+          if (p !== winner) {
+            nextScores[p] -= each;
+            nextScores[winner] += each;
+          }
+        }
+        nextScores[winner] += nextRiichiStick * riichiPt;
+        dealerContinues = true;
+      } else {
+        // 子ツモ: 親と子で支払い比率が異なる
+        const baseKoPay = roundUp100(score / 4);
+        const baseOyaPay = score - baseKoPay * 2;
+        const oyaPay = baseOyaPay + honbaEach;
+        const koPay = baseKoPay + honbaEach;
+
+        for (const p of players) {
+          if (p === winner) continue;
+          const pay = p === dealer ? oyaPay : koPay;
+          nextScores[p] -= pay;
+          nextScores[winner] += pay;
+        }
+        nextScores[winner] += nextRiichiStick * riichiPt;
+      }
+      nextRiichiStick = 0;
+      break;
+    }
+
+    case 'ryukyoku': {
+      const tenpai = round.tenpai || [];
+      const noten = players.filter((p) => !tenpai.includes(p));
+      const nT = tenpai.length;
+      const nN = noten.length;
+
+      // テンパイ料の移動（全員テンパイまたは全員ノーテン時は移動なし）
+      if (nT > 0 && nT < 4) {
+        const bappu = detailCfg.noten_bappu_pt ?? 3000;
+        const eachNoten = Math.floor(bappu / nN);
+        const eachTenpai = Math.floor(bappu / nT);
+        for (const p of noten) {
+          nextScores[p] -= eachNoten;
+        }
+        for (const p of tenpai) {
+          nextScores[p] += eachTenpai;
+        }
+      }
+
+      const renchanRule = detailCfg.renchan_rule ?? 'tenpai';
+      if (renchanRule === 'tenpai') {
+        dealerContinues = tenpai.includes(dealer);
+      } else if (renchanRule === 'agari') {
+        dealerContinues = false;
+      } else if (renchanRule === 'noten') {
+        dealerContinues = true;
+      }
+      break;
+    }
+
+    case 'chombo': {
+      const chomboPlayer = winner || loser || '';
+      if (!chomboPlayer || !players.includes(chomboPlayer)) {
+        dealerContinues = true;
+        break;
+      }
+      const chomboRule = detailCfg.chombo_rule ?? 'mangan_pay';
+      if (chomboRule === 'mangan_pay') {
+        const mBase = detailCfg.mangan_base_pt ?? 8000;
+        const oyaPay = Math.floor(mBase / 2);
+        const koPay = Math.floor(mBase / 4);
+
+        if (chomboPlayer === dealer) {
+          // 親のチョンボ: 子全員に 4000点ずつ支払い
+          for (const p of players) {
+            if (p !== chomboPlayer) {
+              nextScores[chomboPlayer] -= oyaPay;
+              nextScores[p] += oyaPay;
+            }
+          }
+        } else {
+          // 子のチョンボ: 親に 4000点、他2名の子に 2000点ずつ支払い
+          for (const p of players) {
+            if (p === chomboPlayer) continue;
+            const pay = p === dealer ? oyaPay : koPay;
+            nextScores[chomboPlayer] -= pay;
+            nextScores[p] += pay;
+          }
+        }
+      }
+      dealerContinues = true;
+      break;
+    }
+
+    case 'multi_ron': {
+      const winsData = round.multi_wins || [];
+      const winNames = winsData.map((w) => w.winner);
+      const closestWinner = getClosestWinner(players, loser, winNames);
+
+      let isDealerWon = false;
+
+      for (const wd of winsData) {
+        const w = wd.winner;
+        const pts = (wd.points_data?.total ?? 0) + honba * honbaPt;
+        if (loser in nextScores) {
+          nextScores[loser] -= pts;
+        }
+        if (w in nextScores) {
+          nextScores[w] += pts;
+        }
+        if (w === dealer) {
+          isDealerWon = true;
+        }
+      }
+
+      // 供託リーチ棒は上家取り（最も近い和了者）が総取り
+      if (closestWinner && closestWinner in nextScores) {
+        nextScores[closestWinner] += nextRiichiStick * riichiPt;
+      }
+      nextRiichiStick = 0;
+
+      if (isDealerWon) {
+        dealerContinues = true;
+      }
+      break;
+    }
+
+    case 'mid_ryukyoku': {
+      const ryukyokuType = round.ryukyoku_type || 'other';
+      dealerContinues = true;
+      if (
+        ryukyokuType !== 'other' &&
+        (detailCfg as Record<string, unknown>)[ryukyokuType] === 'ryukyoku'
+      ) {
+        dealerContinues = false;
+      }
+      break;
+    }
+  }
+
+  let nextRoundIdx = roundIdx;
+  let nextHonba = honba;
+
+  // 連荘・輪荘および本場数の更新
+  if (winType === 'chombo') {
+    // チョンボ時は本場・局数を据え置き（ノーカウント）
+  } else if (winType === 'ryukyoku' || winType === 'mid_ryukyoku') {
+    nextHonba += 1;
+    if (!dealerContinues) {
+      nextRoundIdx += 1;
+    }
+  } else {
+    if (dealerContinues) {
+      nextHonba += 1;
+    } else {
+      nextRoundIdx += 1;
+      nextHonba = 0;
+    }
+  }
+
+  return {
+    dealer,
+    kyokuName,
+    startHonba,
+    startRiichi,
+    scoresBefore,
+    scoresAfter: nextScores,
+    nextRoundIdx,
+    nextHonba,
+    nextRiichiStick,
+  };
+}
+
 /**
  * 局履歴から現在の対局状態（スコア、本場、供託、局数）を完全に再計算する純粋関数
  *
@@ -71,7 +324,7 @@ export function recalculateState(
   roundHistory: RoundRecord[],
   currentRiichiDeclared: string[] = []
 ): GameStateSnapshot {
-  const scores: Record<string, number> = {};
+  let scores: Record<string, number> = {};
   for (const p of players) {
     scores[p] = initScore;
   }
@@ -80,214 +333,31 @@ export function recalculateState(
   let honba = 0;
   let roundIdx = 0;
 
-  const detailCfg = ruleConfig.detail || {};
-  const honbaPt = detailCfg.honba_pt ?? 300;
-  const riichiPt = detailCfg.riichi_pt ?? 1000;
-
+  const riichiPt = ruleConfig.detail?.riichi_pt ?? 1000;
   const updatedRoundHistory: RoundRecord[] = [];
 
   for (const r of roundHistory) {
-    const dealer = players[roundIdx % 4];
-    const kyokuName = getRoundName(roundIdx);
-    const startingRiichiSticks = riichiStick;
-    const currentHonba = honba;
+    const step = applyRoundStep({
+      players,
+      scores,
+      roundIdx,
+      honba,
+      riichiStick,
+      round: r,
+      ruleConfig,
+    });
 
     updatedRoundHistory.push({
       ...r,
-      kyoku_name: kyokuName,
-      starting_riichi_sticks: startingRiichiSticks,
-      honba: currentHonba,
+      kyoku_name: step.kyokuName,
+      starting_riichi_sticks: step.startRiichi,
+      honba: step.startHonba,
     });
 
-    // 当該局のリーチ宣言棒の供託処理
-    const roundRiichi = r.riichi || [];
-    for (const p of roundRiichi) {
-      if (p in scores) {
-        scores[p] -= riichiPt;
-        riichiStick += 1;
-      }
-    }
-
-    let dealerContinues = false;
-    const winType = r.win_type;
-    const winner = r.winner || '';
-    const loser = r.loser || '';
-    const score = r.score || 0;
-
-    switch (winType) {
-      case 'ron': {
-        const total = score + honba * honbaPt;
-        if (loser in scores) {
-          scores[loser] -= total;
-        }
-        if (winner in scores) {
-          scores[winner] += total + riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-        if (winner === dealer) {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'tsumo': {
-        const honbaEach = honba * Math.floor(honbaPt / 3);
-        if (winner === dealer) {
-          // 親ツモ: 子3名が均等に支払い
-          const each = Math.floor(score / 3) + honbaEach;
-          for (const p of players) {
-            if (p !== winner) {
-              scores[p] -= each;
-              scores[winner] += each;
-            }
-          }
-          scores[winner] += riichiStick * riichiPt;
-          dealerContinues = true;
-        } else {
-          // 子ツモ: 親と子で支払い比率が異なる
-          const baseKoPay = roundUp100(score / 4);
-          const baseOyaPay = score - baseKoPay * 2;
-          const oyaPay = baseOyaPay + honbaEach;
-          const koPay = baseKoPay + honbaEach;
-
-          for (const p of players) {
-            if (p === winner) continue;
-            const pay = p === dealer ? oyaPay : koPay;
-            scores[p] -= pay;
-            scores[winner] += pay;
-          }
-          scores[winner] += riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-        break;
-      }
-
-      case 'ryukyoku': {
-        const tenpai = r.tenpai || [];
-        const noten = players.filter((p) => !tenpai.includes(p));
-        const nT = tenpai.length;
-        const nN = noten.length;
-
-        // テンパイ料の移動（全員テンパイまたは全員ノーテン時は移動なし）
-        if (nT > 0 && nT < 4) {
-          const bappu = detailCfg.noten_bappu_pt ?? 3000;
-          const eachNoten = Math.floor(bappu / nN);
-          const eachTenpai = Math.floor(bappu / nT);
-          for (const p of noten) {
-            scores[p] -= eachNoten;
-          }
-          for (const p of tenpai) {
-            scores[p] += eachTenpai;
-          }
-        }
-
-        const renchanRule = detailCfg.renchan_rule ?? 'tenpai';
-        if (renchanRule === 'tenpai') {
-          dealerContinues = tenpai.includes(dealer);
-        } else if (renchanRule === 'agari') {
-          dealerContinues = false;
-        } else if (renchanRule === 'noten') {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'chombo': {
-        const chomboPlayer = winner || loser || '';
-        if (!chomboPlayer || !players.includes(chomboPlayer)) {
-          dealerContinues = true;
-          break;
-        }
-        const chomboRule = detailCfg.chombo_rule ?? 'mangan_pay';
-        if (chomboRule === 'mangan_pay') {
-          const mBase = detailCfg.mangan_base_pt ?? 8000;
-          const oyaPay = Math.floor(mBase / 2);
-          const koPay = Math.floor(mBase / 4);
-
-          if (chomboPlayer === dealer) {
-            // 親のチョンボ: 子全員に 4000点ずつ支払い
-            for (const p of players) {
-              if (p !== chomboPlayer) {
-                scores[chomboPlayer] -= oyaPay;
-                scores[p] += oyaPay;
-              }
-            }
-          } else {
-            // 子のチョンボ: 親に 4000点、他2名の子に 2000点ずつ支払い
-            for (const p of players) {
-              if (p === chomboPlayer) continue;
-              const pay = p === dealer ? oyaPay : koPay;
-              scores[chomboPlayer] -= pay;
-              scores[p] += pay;
-            }
-          }
-        }
-        dealerContinues = true;
-        break;
-      }
-
-      case 'multi_ron': {
-        const winsData = r.multi_wins || [];
-        const winNames = winsData.map((w) => w.winner);
-        const closestWinner = getClosestWinner(players, loser, winNames);
-
-        let isDealerWon = false;
-
-        for (const wd of winsData) {
-          const w = wd.winner;
-          const pts = (wd.points_data?.total ?? 0) + honba * honbaPt;
-          if (loser in scores) {
-            scores[loser] -= pts;
-          }
-          if (w in scores) {
-            scores[w] += pts;
-          }
-          if (w === dealer) {
-            isDealerWon = true;
-          }
-        }
-
-        // 供託リーチ棒は上家取り（最も近い和了者）が総取り
-        if (closestWinner && closestWinner in scores) {
-          scores[closestWinner] += riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-
-        if (isDealerWon) {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'mid_ryukyoku': {
-        const ryukyokuType = r.ryukyoku_type || 'other';
-        dealerContinues = true;
-        if (
-          ryukyokuType !== 'other' &&
-          (detailCfg as Record<string, unknown>)[ryukyokuType] === 'ryukyoku'
-        ) {
-          dealerContinues = false;
-        }
-        break;
-      }
-    }
-
-    // 連荘・輪荘および本場数の更新
-    if (winType === 'chombo') {
-      // チョンボ時は本場・局数を据え置き（ノーカウント）
-    } else if (winType === 'ryukyoku' || winType === 'mid_ryukyoku') {
-      honba += 1;
-      if (!dealerContinues) {
-        roundIdx += 1;
-      }
-    } else {
-      if (dealerContinues) {
-        honba += 1;
-      } else {
-        roundIdx += 1;
-        honba = 0;
-      }
-    }
+    scores = step.scoresAfter;
+    roundIdx = step.nextRoundIdx;
+    honba = step.nextHonba;
+    riichiStick = step.nextRiichiStick;
   }
 
   // 現在進行中の局のリーチ宣言を反映
@@ -902,7 +972,7 @@ export function computeAllRoundsDetails(
   ruleConfig: RuleConfig,
   roundHistory: RoundRecord[]
 ): ComputedRoundDetail[] {
-  const scores: Record<string, number> = {};
+  let scores: Record<string, number> = {};
   for (const p of players) {
     scores[p] = initScore;
   }
@@ -911,228 +981,47 @@ export function computeAllRoundsDetails(
   let honba = 0;
   let roundIdx = 0;
 
-  const detailCfg = ruleConfig.detail || {};
-  const honbaPt = detailCfg.honba_pt ?? 300;
-  const riichiPt = detailCfg.riichi_pt ?? 1000;
-
   const results: ComputedRoundDetail[] = [];
 
   for (let rIdx = 0; rIdx < roundHistory.length; rIdx++) {
     const r = roundHistory[rIdx];
-    const dealer = players[roundIdx % 4];
-    const kyokuName = getRoundName(roundIdx);
-    const startRiichi = riichiStick;
-    const startHonba = honba;
-
-    const scoresBefore = { ...scores };
-
-    // 当該局のリーチ宣言棒の供託処理
-    const roundRiichi = r.riichi || [];
-    for (const p of roundRiichi) {
-      if (p in scores) {
-        scores[p] -= riichiPt;
-        riichiStick += 1;
-      }
-    }
-
-    let dealerContinues = false;
-    const winType = r.win_type;
-    const winner = r.winner || '';
-    const loser = r.loser || '';
-    const score = r.score || 0;
-
-    switch (winType) {
-      case 'ron': {
-        const total = score + honba * honbaPt;
-        if (loser in scores) {
-          scores[loser] -= total;
-        }
-        if (winner in scores) {
-          scores[winner] += total + riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-        if (winner === dealer) {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'tsumo': {
-        const honbaEach = honba * Math.floor(honbaPt / 3);
-        if (winner === dealer) {
-          const each = Math.floor(score / 3) + honbaEach;
-          for (const p of players) {
-            if (p !== winner) {
-              scores[p] -= each;
-              scores[winner] += each;
-            }
-          }
-          scores[winner] += riichiStick * riichiPt;
-          dealerContinues = true;
-        } else {
-          const baseKoPay = roundUp100(score / 4);
-          const baseOyaPay = score - baseKoPay * 2;
-          const oyaPay = baseOyaPay + honbaEach;
-          const koPay = baseKoPay + honbaEach;
-
-          for (const p of players) {
-            if (p === winner) continue;
-            const pay = p === dealer ? oyaPay : koPay;
-            scores[p] -= pay;
-            scores[winner] += pay;
-          }
-          scores[winner] += riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-        break;
-      }
-
-      case 'ryukyoku': {
-        const tenpai = r.tenpai || [];
-        const noten = players.filter((p) => !tenpai.includes(p));
-        const nT = tenpai.length;
-        const nN = noten.length;
-
-        if (nT > 0 && nT < 4) {
-          const bappu = detailCfg.noten_bappu_pt ?? 3000;
-          const eachNoten = Math.floor(bappu / nN);
-          const eachTenpai = Math.floor(bappu / nT);
-          for (const p of noten) {
-            scores[p] -= eachNoten;
-          }
-          for (const p of tenpai) {
-            scores[p] += eachTenpai;
-          }
-        }
-
-        const renchanRule = detailCfg.renchan_rule ?? 'tenpai';
-        if (renchanRule === 'tenpai') {
-          dealerContinues = tenpai.includes(dealer);
-        } else if (renchanRule === 'agari') {
-          dealerContinues = false;
-        } else if (renchanRule === 'noten') {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'chombo': {
-        const chomboPlayer = winner || loser || '';
-        if (!chomboPlayer || !players.includes(chomboPlayer)) {
-          dealerContinues = true;
-          break;
-        }
-        const chomboRule = detailCfg.chombo_rule ?? 'mangan_pay';
-        if (chomboRule === 'mangan_pay') {
-          const mBase = detailCfg.mangan_base_pt ?? 8000;
-          const oyaPay = Math.floor(mBase / 2);
-          const koPay = Math.floor(mBase / 4);
-
-          if (chomboPlayer === dealer) {
-            for (const p of players) {
-              if (p !== chomboPlayer) {
-                scores[chomboPlayer] -= oyaPay;
-                scores[p] += oyaPay;
-              }
-            }
-          } else {
-            for (const p of players) {
-              if (p === chomboPlayer) continue;
-              const pay = p === dealer ? oyaPay : koPay;
-              scores[chomboPlayer] -= pay;
-              scores[p] += pay;
-            }
-          }
-        }
-        dealerContinues = true;
-        break;
-      }
-
-      case 'multi_ron': {
-        const winsData = r.multi_wins || [];
-        const winNames = winsData.map((w) => w.winner);
-        const closestWinner = getClosestWinner(players, loser, winNames);
-
-        let isDealerWon = false;
-        for (const wd of winsData) {
-          const w = wd.winner;
-          const pts = (wd.points_data?.total ?? 0) + honba * honbaPt;
-          if (loser in scores) {
-            scores[loser] -= pts;
-          }
-          if (w in scores) {
-            scores[w] += pts;
-          }
-          if (w === dealer) {
-            isDealerWon = true;
-          }
-        }
-
-        if (closestWinner && closestWinner in scores) {
-          scores[closestWinner] += riichiStick * riichiPt;
-        }
-        riichiStick = 0;
-
-        if (isDealerWon) {
-          dealerContinues = true;
-        }
-        break;
-      }
-
-      case 'mid_ryukyoku': {
-        const ryukyokuType = r.ryukyoku_type || 'other';
-        dealerContinues = true;
-        if (
-          ryukyokuType !== 'other' &&
-          (detailCfg as Record<string, unknown>)[ryukyokuType] === 'ryukyoku'
-        ) {
-          dealerContinues = false;
-        }
-        break;
-      }
-    }
-
-    const scoresAfter = { ...scores };
+    const step = applyRoundStep({
+      players,
+      scores,
+      roundIdx,
+      honba,
+      riichiStick,
+      round: r,
+      ruleConfig,
+    });
 
     // 座席ごとの詳細収支を純粋共通関数で決定論的に算出
     const seatDetails = computeRoundSeatDetails({
       players,
       round: r,
-      startRiichiSticks: startRiichi,
-      startHonba,
-      scoresBefore,
-      scoresAfter,
+      startRiichiSticks: step.startRiichi,
+      startHonba: step.startHonba,
+      scoresBefore: step.scoresBefore,
+      scoresAfter: step.scoresAfter,
       ruleConfig,
     });
 
     results.push({
       roundId: r.round_id,
       roundIndex: rIdx,
-      kyokuName,
-      honba: startHonba,
-      riichiSticks: startRiichi,
-      resultType: winType,
-      scoresBefore,
-      scoresAfter,
+      kyokuName: step.kyokuName,
+      honba: step.startHonba,
+      riichiSticks: step.startRiichi,
+      resultType: r.win_type,
+      scoresBefore: step.scoresBefore,
+      scoresAfter: step.scoresAfter,
       seatDetails,
     });
 
-    // 次局の本場・親番進行
-    if (winType === 'chombo') {
-      // チョンボ時は本場・局数を据え置き（ノーカウント）
-    } else if (winType === 'ryukyoku' || winType === 'mid_ryukyoku') {
-      honba += 1;
-      if (!dealerContinues) {
-        roundIdx += 1;
-      }
-    } else {
-      if (dealerContinues) {
-        honba += 1;
-      } else {
-        roundIdx += 1;
-        honba = 0;
-      }
-    }
+    scores = step.scoresAfter;
+    roundIdx = step.nextRoundIdx;
+    honba = step.nextHonba;
+    riichiStick = step.nextRiichiStick;
   }
 
   return results;

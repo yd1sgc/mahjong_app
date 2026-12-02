@@ -27,10 +27,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   const [detailRounds, setDetailRounds] = useState<RoundData[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // 対象試合の局詳細・席詳細データをピンポイントでオンデマンド取得
+  // 親から局データが渡されている場合はそのまま利用し、未提供時のみオンデマンド取得
   useEffect(() => {
     if (!game) {
       setDetailRounds([]);
+      setLoading(false);
+      return;
+    }
+
+    if (initialRounds.length > 0) {
+      setDetailRounds(initialRounds);
+      setLoading(false);
       return;
     }
 
@@ -97,7 +104,6 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
         }
       } catch (err) {
         console.error('局詳細のオンデマンド取得失敗:', err);
-        // 万が一通信失敗時は親から渡された初期roundsをフォールバックとして使用
         if (isMounted) setDetailRounds(initialRounds);
       } finally {
         if (isMounted) setLoading(false);
@@ -109,7 +115,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [game?.game_id]);
+  }, [game, initialRounds]);
 
   // 表示・計算に使用する有効な局データ
   const effectiveRounds = detailRounds.length > 0 ? detailRounds : initialRounds;

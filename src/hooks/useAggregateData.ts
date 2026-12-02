@@ -63,9 +63,18 @@ export function useAggregateData(): UseAggregateDataReturn {
         ),
       ]);
 
+      const partsByGameId = new Map<string, GameParticipantRow[]>();
+      for (const p of pList) {
+        const list = partsByGameId.get(p.game_id);
+        if (list) {
+          list.push(p);
+        } else {
+          partsByGameId.set(p.game_id, [p]);
+        }
+      }
+
       const mapped: GameItem[] = gList.map((g) => {
-        const parts = pList
-          .filter((p) => p.game_id === g.game_id)
+        const parts = [...(partsByGameId.get(g.game_id) ?? [])]
           .sort((a, b) => a.rank - b.rank)
           .map((p) => ({
             name: p.player_name_snapshot,

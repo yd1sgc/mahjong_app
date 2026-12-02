@@ -18,12 +18,12 @@
 
 | レイヤー | 採用技術 | 役割 | 費用 |
 | :--- | :--- | :--- | :--- |
-| **フロントエンド** | Next.js (App Router) / TypeScript / Tailwind CSS | 画面描画、入力フォーム、点数計算・局進行ロジック、状態管理 | 無料 |
-| **ホスティング** | Cloudflare Pages | Webアプリの配信、HTTPS、エッジルーティング、DDoS保護 | 無料 |
-| **BaaS / データベース** | Supabase (PostgreSQL) | データ一元管理、Row Level Security (RLS) による権限制御 | 無料 (500MBまで) |
-| **ユーザー認証** | Supabase Auth | 端末ごとのユーザー認証、暗号化セッション維持、UUID発行 | 無料 (50,000 MAUまで) |
-| **リアルタイム通信** | Supabase Realtime | 局確定時のWebSocketプッシュ通知による他端末自動更新 | 無料 (同時200接続まで) |
-| **スリープ防止 / CI** | GitHub Actions | 定期実行（cron）によるSupabaseヘルスチェック、自動デプロイ | 無料 |
+| **フロントエンド** | Next.js (App Router) / TypeScript / Tailwind CSS | 画面描画、入力フォーム、点数計算・局進行ロジック、状態管理（`output: "export"` 静的出力） | 無料 |
+| **ホスティング** | Cloudflare Workers Static Assets | `./out` 静的アセットの配信、HTTPS、エッジルーティング、DDoS保護（`wrangler.jsonc`） | 無料 |
+| **BaaS / データベース** | Supabase (PostgreSQL) | データ一元管理、トランザクションRPCによる不可分更新 | 無料 (500MBまで) |
+| **端末排他・保護** | 4桁対局PIN ＋ ローカルトークン / 管理PIN | ログイン不要で即座に利用可能な記録係交代制御、既存データ変更保護 | 無料 |
+| **リアルタイム通信** | Supabase Realtime | 局確定・記録係交代時のWebSocketプッシュ通知による他端末自動更新 | 無料 (同時200接続まで) |
+| **スリープ防止 / CI** | GitHub Actions | 定期実行（cron）によるSupabaseスリープ防止、PR/push時の自動型チェック・テスト・ビルド検証 | 無料 |
 
 ### 2.2 アーキテクチャ選定における技術的根拠
 - **FastAPI / Pythonの不採用理由:**
@@ -35,21 +35,20 @@
 
 ## 3. 主要機能・動作仕様
 
-### 3.1 認証・セッション維持（毎回ログイン不要）
-- **初回ログイン:** ユーザーは初回のみメール/パスワードまたは簡易暗証コード（PIN）でログインする。
-- **セッション維持:** Supabase Authにより、ブラウザ（Cookie/LocalStorage）にセッション情報が安全に永続化される。ブラウザを閉じたり端末を再起動してもログイン状態は維持され、次回以降はURLを開くだけで即座にアプリを利用できる。
-- **ユーザー識別:** 各端末にはログインしたユーザー固有のUUID（`auth.uid()`）が割り当てられ、メンバーマスタ（`members.user_id`）と紐付けられる。
+### 3.1 認証不要モデルとアクセス設計
+- **ログイン不要の即時利用:** クローズドな身内・メンバー間での利用および PC 版元アプリ（`mahjong_personal`）との REST API 同期を前提とし、ユーザーごとの事前ログイン（Supabase Auth）は設けていない。URL を開くだけで即座に対局開始・閲覧が可能。
+- **管理操作の保護:** 既存メンバー・グループ・ルールの編集や削除などの破壊的変更時は管理PIN（`src/lib/adminAuth.ts`）を確認し、`sessionStorage` に認証状態を保持する。新規作成操作は運用の手軽さを優先して無認証で許可している。
 
-### 3.2 対局進行と排他制御（単一入力・複数閲覧モデル）
-複数端末が同時に同じ対局を開いた際、データの競合や上書き事故を防ぐため、**「入力権限は1人（記録係）のみ、他は閲覧専用」**に固定する。
+### 3.2 対局進行と排他制御（4桁PIN交代制・単一入力モデル）
+複数端末が同時に同じ対局を開いた際、データの競合や上書き事故を防ぐため、**「入力権限は1台（記録係）のみ、他は閲覧専用」**とする。
 
-1. **対局開始と記録係の確定:**
-   - 対局を開始したユーザーのUUIDを `games.recorder_id` に保存する。
+1. **対局開始と記録係トークン:**
+   - 対局作成時に4桁PIN（`games.passcode`）を設定し、作成端末の `localStorage` に記録係トークンとして保存する。
 2. **画面側のUI制御（Next.js）:**
-   - `currentUser.id === game.recorder_id` の場合：和了・流局・リーチ・チョンボ・Undo等の入力ボタンを活性表示。
-   - それ以外の端末の場合：入力ボタンを非表示または非活性（`disabled`）とし、点数表・点差表示・進行状況のみを表示する。
-3. **データベース層での防壁（PostgreSQL RLS）:**
-   - 画面を不正に改ざんしてAPIリクエストを送信した場合でも、DB側のRLSポリシーにより `auth.uid() = recorder_id` でないUPDATE処理は即座に拒否される。
+   - ローカルのトークンと `game.passcode` が一致する端末：和了・流局・リーチ・チョンボ・Undo・局修正・精算等の入力ボタンを活性表示。
+   - それ以外の端末：入力ボタンを非表示とし、点数表・点差・進行状況のみを閲覧表示。
+3. **4桁PINによる記録係交代:**
+   - 別端末が正しい4桁PINを入力すると、新しい4桁PINを自動再生成して DB の `games.passcode` を更新し、Realtime 通知で旧端末を即座に閲覧専用へ降格させる。
 
 ### 3.3 リアルタイムスコア自動同期（Supabase Realtime）
 - 記録係が局結果を確定（DBへ保存）した瞬間、Supabase Realtime（Postgres Changes）経由で購読中の全端末へ通知が届く。
@@ -87,11 +86,11 @@ V2で確立された安全プロトコル（全アクション即時保存）を
 
 ---
 
-## 4. データベース設計（Supabase PostgreSQL / V2スキーマ完全準拠）
+## 4. データベース設計（Supabase PostgreSQL / V2スキーマ準拠）
 
-`migrations/supabase_migration_v2.sql` および `local_mahjong_v2_new.db` で確定した第3正規形スキーマをそのまま採用する。全テーブルの主キーはUUID（UUID v7）を採用。
+`scripts/setup_supabase_v2.sql`（テーブル・インデックス・RLS定義）および `scripts/update_transactions_rpc.sql`（トランザクションRPC定義）を正本とする。
 
-### 4.1 テーブル一覧
+### 4.1 テーブル一覧（主要エンティティ）
 
 ```mermaid
 erDiagram
@@ -103,7 +102,10 @@ erDiagram
     games ||--o{ rounds : consists_of
     rounds ||--|{ round_seats : has
     members ||--o{ round_seats : occupies
+    games ||--o{ yakuman_records : records
 ```
+
+※ 上記に加え、下書き保存用 `drafts`、スキーマ版管理用 `schema_meta` を含む全11テーブルで構成される。
 
 #### (1) `members`（メンバーマスタ）
 | カラム名 | 型 | 制約 | 説明 |
@@ -194,27 +196,10 @@ erDiagram
 | 各種アクションフラグ | INTEGER | DEFAULT 0 | `is_winner`, `is_loser`, `is_riichi`, `is_furo`, `is_tenpai` |
 | PRIMARY KEY | - | `(round_id, seat)` | 複合主キー |
 
-### 4.2 Row Level Security (RLS) ポリシー定義
+### 4.2 Row Level Security (RLS) とセキュリティ方針
 
-```sql
--- 1. 全テーブルのRLSを有効化
-ALTER TABLE games ENABLE ROW LEVEL SECURITY;
-ALTER TABLE game_participants ENABLE ROW LEVEL SECURITY;
-ALTER TABLE rounds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE round_seats ENABLE ROW LEVEL SECURITY;
-
--- 2. 閲覧権限: 認証済みユーザーは全対局データの閲覧が可能
-CREATE POLICY "全認証ユーザーが対局を閲覧可能" ON games
-    FOR SELECT TO authenticated USING (true);
-
--- 3. 新規対局作成権限: 本人が記録係となる対局のみ作成可能
-CREATE POLICY "記録係本人の対局作成を許可" ON games
-    FOR INSERT TO authenticated WITH CHECK (auth.uid() = recorder_id);
-
--- 4. 対局更新権限: 記録係本人のみが進行・更新可能（排他制御）
-CREATE POLICY "記録係本人のみ更新可能" ON games
-    FOR UPDATE TO authenticated USING (auth.uid() = recorder_id);
-```
+- クローズド利用および PC 版元アプリ（`mahjong_personal`）からの Supabase REST API 同期を妨げないため、`scripts/setup_supabase_v2.sql` にて全テーブルで RLS を有効化した上で `anon` / `authenticated` に対する全開放ポリシーを設定している。
+- ブラウザ側には `public/_headers` により `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` を付与する。
 
 ---
 
@@ -223,14 +208,12 @@ CREATE POLICY "記録係本人のみ更新可能" ON games
 ### 5.1 Supabase無料枠（Free Tier）の制約と対策
 - **制約：** 7日間APIアクセスがないプロジェクトは自動的に「一時停止（Paused）」状態へ移行する。
 - **対策（GitHub Actionsによる自動スリープ防止）：**
-  - GitHub Actionsの定期スケジュールワークフロー（cron）を定義する。
-  - 毎日午前0時（JST）にSupabaseの公開REST APIへヘルスチェックGETリクエストを1件送信する。
-  - プロジェクトを常にアクティブ状態に保ち、スリープを完全防止する。
+  - `.github/workflows/supabase_keepalive.yml` の定期スケジュール（cron）により、毎日 Supabase へヘルスチェック GET リクエストを送信し、スリープを防止する。
 
-### 5.2 Cloudflare Pagesの運用
-- GitHubリポジトリの `main` ブランチと連携し、プッシュ時に自動ビルド・エッジ配信。
-- 商用CDN・SSL/TLS・DDoS保護を完全無料で永続利用する。
-- Cloudflare標準の `*.pages.dev` ドメインを使用することで、ドメイン費用も0円とする。
+### 5.2 Cloudflare Workers Static Assets と CI の運用
+- `next.config.ts`（`output: "export"`）で生成した `./out` を `wrangler.jsonc` の設定に基づき `npx wrangler deploy` で配信する。
+- `.github/workflows/ci.yml` により、`main` への push / PR ごとに `tsc --noEmit`・`npm test`・`npm run build` を自動検証する。
+- 商用CDN・SSL/TLS・DDoS保護を完全無料で利用し、`*.workers.dev` ドメインによりドメイン費用も0円とする。
 
 ---
 
