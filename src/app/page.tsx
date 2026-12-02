@@ -25,6 +25,7 @@ export default function HomePage() {
     members,
     groups,
     rules,
+    error,
     selectedGroupId,
     selectedRuleId,
     selectedMembers,
@@ -228,6 +229,19 @@ export default function HomePage() {
           <span>{refreshing ? '更新中' : refreshed ? '完了' : '更新'}</span>
         </button>
       </header>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-800 text-rose-300 text-xs font-bold flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => loadData()}
+            className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-black shrink-0 transition-colors"
+          >
+            再試行
+          </button>
+        </div>
+      )}
 
       {activeGame && (
         <div className="p-4 rounded-2xl bg-amber-950/40 border-2 border-amber-500/60 shadow-lg flex flex-col gap-2.5">

@@ -6,7 +6,7 @@
  */
 
 export async function fetchAllRows<T>(
-  fetcher: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>,
+  fetcher: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
   pageSize = 1000
 ): Promise<T[]> {
   let allRows: T[] = [];

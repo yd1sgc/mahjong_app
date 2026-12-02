@@ -50,12 +50,15 @@ export function useAggregateData(): UseAggregateDataReturn {
             .from('games')
             .select('*')
             .order('played_at', { ascending: false })
+            .order('game_id', { ascending: true })
             .range(from, to)
         ),
         fetchAllRows<GameParticipantRow>((from, to) =>
           supabase
             .from('game_participants')
             .select('*')
+            .order('game_id', { ascending: true })
+            .order('seat', { ascending: true })
             .range(from, to)
         ),
       ]);

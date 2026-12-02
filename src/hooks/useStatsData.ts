@@ -65,39 +65,68 @@ export function useStatsData(): UseStatsDataReturn {
 
       // 全8テーブルのデータをPromise.allで一括並列取得
       const [
-        { data: gData, error: gErr },
+        gamesList,
         partList,
         roundsList,
         seatsList,
-        { data: grpData },
-        { data: ruleData },
-        { data: memData },
-        { data: yData },
+        { data: grpData, error: grpErr },
+        { data: ruleData, error: ruleErr },
+        { data: memData, error: memErr },
+        yakumanList,
       ] = await Promise.all([
-        supabase.from('games').select('*').order('played_at', { ascending: false }),
+        fetchAllRows<GameRow>((from, to) =>
+          supabase
+            .from('games')
+            .select('*')
+            .order('played_at', { ascending: false })
+            .order('game_id', { ascending: true })
+            .range(from, to)
+        ),
         fetchAllRows<GameParticipantRow>((from, to) =>
-          supabase.from('game_participants').select('*').range(from, to)
+          supabase
+            .from('game_participants')
+            .select('*')
+            .order('game_id', { ascending: true })
+            .order('seat', { ascending: true })
+            .range(from, to)
         ),
         fetchAllRows<RoundRow>((from, to) =>
-          supabase.from('rounds').select('*').order('round_index', { ascending: true }).range(from, to)
+          supabase
+            .from('rounds')
+            .select('*')
+            .order('game_id', { ascending: true })
+            .order('round_index', { ascending: true })
+            .order('round_id', { ascending: true })
+            .range(from, to)
         ),
         fetchAllRows<RoundSeatRow>((from, to) =>
-          supabase.from('round_seats').select('*').range(from, to)
+          supabase
+            .from('round_seats')
+            .select('*')
+            .order('round_id', { ascending: true })
+            .order('seat', { ascending: true })
+            .range(from, to)
         ),
         supabase.from('groups').select('*').eq('is_archived', 0),
         supabase.from('rule_templates').select('*').eq('is_archived', 0),
         supabase.from('members').select('*').eq('is_archived', 0),
-        supabase.from('yakuman_records').select('*').order('created_at', { ascending: false }),
+        fetchAllRows<YakumanRecordRow>((from, to) =>
+          supabase
+            .from('yakuman_records')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to)
+        ),
       ]);
 
-      if (gErr) throw new Error(`games取得失敗: ${gErr.message}`);
+      if (grpErr) throw new Error(`groups取得失敗: ${grpErr.message}`);
+      if (ruleErr) throw new Error(`rule_templates取得失敗: ${ruleErr.message}`);
+      if (memErr) throw new Error(`members取得失敗: ${memErr.message}`);
 
       if (grpData) setGroups(grpData);
       if (ruleData) setRules(ruleData);
       if (memData) setMembers(memData);
-
-      const yakumanList: YakumanRecordRow[] = yData || [];
-      const gamesList: GameRow[] = gData || [];
 
       // ルールID -> ルール名の正規化マップ作成
       const ruleMap = new Map<string, string>();

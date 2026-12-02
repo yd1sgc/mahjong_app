@@ -103,11 +103,15 @@ export function useGameActions({
   actionHistoryKey,
   recorderTokenKey,
 }: UseGameActionsProps) {
+  // 書き込み系非同期アクション共通の再入防止ロック
+  const isBusyRef = useRef(false);
+
   // 1. 4桁PINによる記録係交代（単一トークン排他制御）
   const transferRecorder = useCallback(
     async (pin: string): Promise<boolean> => {
+      if (!game || isBusyRef.current) return false;
       try {
-        if (!game) return false;
+        isBusyRef.current = true;
         if (game.passcode !== pin) {
           throw new Error('4桁PINコードが一致しません');
         }
@@ -134,6 +138,8 @@ export function useGameActions({
         const msg = e instanceof Error ? e.message : '記録係の交代に失敗しました';
         setError(msg);
         return false;
+      } finally {
+        isBusyRef.current = false;
       }
     },
     [game, gameId, saveRecorderToken, setIsRecorder, setError]
@@ -192,9 +198,10 @@ export function useGameActions({
   // 4. 局結果の確定（コミット）
   const commitRound = useCallback(
     async (newRound: RoundRecord, han?: number, fu?: number): Promise<boolean> => {
-      if (!baseState || !game || !isRecorder) return false;
+      if (!baseState || !game || !isRecorder || isBusyRef.current) return false;
 
       try {
+        isBusyRef.current = true;
         setLoading(true);
         const roundId = crypto.randomUUID();
         const roundIndex = baseState.roundHistory.length;
@@ -314,6 +321,7 @@ export function useGameActions({
         setError(msg);
         return false;
       } finally {
+        isBusyRef.current = false;
         setLoading(false);
       }
     },
@@ -335,14 +343,11 @@ export function useGameActions({
   );
 
   // 5. 操作単位の巻き戻し（Undo）: 局内操作スタック優先 ＋ 前局確定取消（確認ダイアログ付き）
-  const isUndoingRef = useRef(false);
-
   const undoLastAction = useCallback(async (): Promise<UndoResult> => {
-    if (!gameState || !isRecorder) return null;
-    if (isUndoingRef.current) return null;
+    if (!gameState || !isRecorder || isBusyRef.current) return null;
 
     try {
-      isUndoingRef.current = true;
+      isBusyRef.current = true;
 
       // 1. 局内操作（立直・副露）がスタックに存在する場合: 直前のアクションを解除
       if (actionHistory.length > 0) {
@@ -404,7 +409,7 @@ export function useGameActions({
       setError(msg);
       return { type: 'error', message: msg };
     } finally {
-      isUndoingRef.current = false;
+      isBusyRef.current = false;
       setLoading(false);
     }
   }, [
@@ -426,9 +431,10 @@ export function useGameActions({
 
   // 6. 対局の確定・精算終了
   const finishGame = useCallback(async (): Promise<boolean> => {
-    if (!gameState || !game || !isRecorder) return false;
+    if (!gameState || !game || !isRecorder || isBusyRef.current) return false;
 
     try {
+      isBusyRef.current = true;
       setLoading(true);
       const lastRound =
         gameState.roundHistory.length > 0
@@ -471,6 +477,7 @@ export function useGameActions({
       setError(msg);
       return false;
     } finally {
+      isBusyRef.current = false;
       setLoading(false);
     }
   }, [
@@ -489,9 +496,10 @@ export function useGameActions({
 
   // 7. 対局の破棄（完全削除）
   const abortGame = useCallback(async (): Promise<boolean> => {
-    if (!game || !isRecorder) return false;
+    if (!game || !isRecorder || isBusyRef.current) return false;
 
     try {
+      isBusyRef.current = true;
       setLoading(true);
 
       // Supabase RPC abort_game_transaction（完全不可分トランザクション実行）
@@ -520,6 +528,7 @@ export function useGameActions({
       setError(msg);
       return false;
     } finally {
+      isBusyRef.current = false;
       setLoading(false);
     }
   }, [
@@ -540,7 +549,7 @@ export function useGameActions({
   // 8. 過去局の修正およびインプレース再計算・更新（DELETEゼロ、RPC依存ゼロ）
   const updateRoundAndRecalculate = useCallback(
     async (targetRoundIndex: number, updatedRoundData: RoundRecord): Promise<boolean> => {
-      if (!gameState || !game || !isRecorder) return false;
+      if (!gameState || !game || !isRecorder || isBusyRef.current) return false;
       if (
         targetRoundIndex < 0 ||
         targetRoundIndex >= gameState.roundHistory.length
@@ -550,6 +559,7 @@ export function useGameActions({
       }
 
       try {
+        isBusyRef.current = true;
         setLoading(true);
 
         // 1. 修正局を差し替えた新しい履歴配列を構築
@@ -684,6 +694,7 @@ export function useGameActions({
         setError(msg);
         return false;
       } finally {
+        isBusyRef.current = false;
         setLoading(false);
       }
     },

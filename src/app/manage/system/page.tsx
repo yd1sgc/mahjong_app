@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
@@ -14,33 +14,40 @@ export default function SystemManagePage() {
   const [roundsCount, setRoundsCount] = useState(0);
   const [membersCount, setMembersCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStats = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [
+        { count: gCount, error: gErr },
+        { count: rCount, error: rErr },
+        { count: mCount, error: mErr },
+      ] = await Promise.all([
+        supabase.from('games').select('*', { count: 'exact', head: true }),
+        supabase.from('rounds').select('*', { count: 'exact', head: true }),
+        supabase.from('members').select('*', { count: 'exact', head: true }),
+      ]);
+
+      if (gErr) throw new Error(`対局数取得失敗: ${gErr.message}`);
+      if (rErr) throw new Error(`局数取得失敗: ${rErr.message}`);
+      if (mErr) throw new Error(`メンバー数取得失敗: ${mErr.message}`);
+
+      if (gCount !== null) setGamesCount(gCount);
+      if (rCount !== null) setRoundsCount(rCount);
+      if (mCount !== null) setMembersCount(mCount);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : '接続エラーが発生しました');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadStats() {
-      try {
-        setLoading(true);
-
-        const { count: gCount } = await supabase
-          .from('games')
-          .select('*', { count: 'exact', head: true });
-        if (gCount !== null) setGamesCount(gCount);
-
-        const { count: rCount } = await supabase
-          .from('rounds')
-          .select('*', { count: 'exact', head: true });
-        if (rCount !== null) setRoundsCount(rCount);
-
-        const { count: mCount } = await supabase
-          .from('members')
-          .select('*', { count: 'exact', head: true });
-        if (mCount !== null) setMembersCount(mCount);
-      } finally {
-        setLoading(false);
-      }
-    }
-
     loadStats();
-  }, []);
+  }, [loadStats]);
 
   return (
     <main className="w-full min-h-screen bg-black text-white max-w-xl mx-auto p-4 flex flex-col gap-6">
@@ -95,12 +102,31 @@ export default function SystemManagePage() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-between text-xs">
-              <span className="font-bold text-neutral-400">Supabase 接続</span>
-              <span className="font-black text-emerald-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                正常稼働中
-              </span>
+            <div className="p-3.5 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-between gap-3 text-xs">
+              <div className="flex flex-col gap-1">
+                <span className="font-bold text-neutral-400">Supabase 接続</span>
+                {error && <span className="text-[11px] font-bold text-rose-300">{error}</span>}
+              </div>
+              {error ? (
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-black text-rose-400 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-400"></span>
+                    接続エラー
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => loadStats()}
+                    className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-black transition-colors"
+                  >
+                    再試行
+                  </button>
+                </div>
+              ) : (
+                <span className="font-black text-emerald-400 flex items-center gap-1.5 shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  正常稼働中
+                </span>
+              )}
             </div>
           </div>
         </div>

@@ -52,7 +52,6 @@ export function useGameData(
   const nextFetchPromiseRef = useRef<Promise<void> | null>(null);
   const isMountedRef = useRef(true);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const lastFetchTimeRef = useRef<number>(0);
 
   // マウント状態ライフサイクル管理（アンマウント後の非同期コールバック防止）
   useEffect(() => {
@@ -171,7 +170,6 @@ export function useGameData(
           }
         } finally {
           activeFetchPromiseRef.current = null;
-          lastFetchTimeRef.current = Date.now();
           if (isMountedRef.current) {
             setLoading(false);
           }
@@ -211,16 +209,13 @@ export function useGameData(
     fetchGameData();
   }, [fetchGameData]);
 
-  // 2. Supabase Realtime 購読（他端末での確定を即時受信、重複フェッチ抑制）
+  // 2. Supabase Realtime 購読（他端末での確定を即時受信・切断検知）
   useEffect(() => {
     if (!gameId) return;
 
+    let isChannelActive = true;
+
     const debouncedFetch = () => {
-      const now = Date.now();
-      // 直近 400ms 以内にローカル側でフェッチ完了している場合は二重取得を防止
-      if (now - lastFetchTimeRef.current < 400) {
-        return;
-      }
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
@@ -263,9 +258,17 @@ export function useGameData(
           debouncedFetch();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (
+          isChannelActive &&
+          (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')
+        ) {
+          debouncedFetch();
+        }
+      });
 
     return () => {
+      isChannelActive = false;
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
@@ -273,7 +276,7 @@ export function useGameData(
     };
   }, [gameId, fetchGameData, recorderTokenKey]);
 
-  // 3. モバイル画面復帰（visibilitychange）時の自動再同期
+  // 3. モバイル画面復帰（visibilitychange）およびオンライン復帰時の自動再同期
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -281,12 +284,25 @@ export function useGameData(
       }
     };
 
+    const handleOnline = () => {
+      fetchGameData();
+    };
+
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
-      return () => {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      };
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleOnline);
+    }
+
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+      }
+    };
   }, [fetchGameData]);
 
   return {

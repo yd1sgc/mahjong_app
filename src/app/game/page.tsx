@@ -47,6 +47,7 @@ function GameContent() {
     hasIntraRoundAction,
     finishGame,
     abortGame,
+    refetch,
   } = useGame(gameId);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -194,8 +195,15 @@ function GameContent() {
 
   if (error && !game) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4 text-center">
-        <p className="text-red-400 font-bold text-base mb-2">{error}</p>
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4 text-center gap-3">
+        <p className="text-red-400 font-bold text-base">{error}</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs transition-colors"
+        >
+          再読み込み
+        </button>
         <Link
           href="/"
           className="text-xs text-neutral-400 hover:text-white underline"

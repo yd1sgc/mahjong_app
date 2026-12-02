@@ -18,7 +18,7 @@ interface PlayerAggregate {
 }
 
 export default function AggregatePage() {
-  const { games, loading, error } = useAggregateData();
+  const { games, loading, error, refetch } = useAggregateData();
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [showGameList, setShowGameList] = useState(false);
@@ -129,6 +129,19 @@ export default function AggregatePage() {
           &larr; ホームへ戻る
         </Link>
       </header>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-800 text-rose-300 text-xs font-bold flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-black shrink-0 transition-colors"
+          >
+            再試行
+          </button>
+        </div>
+      )}
 
       {/* 試合選択コントロール */}
       <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex flex-col gap-3 shadow-xs">

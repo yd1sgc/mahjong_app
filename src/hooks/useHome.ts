@@ -64,6 +64,7 @@ export function useHome() {
   const [groupMemberships, setGroupMemberships] = useState<GroupMembership[]>([]);
   const [rules, setRules] = useState<RuleTemplateRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('');
@@ -71,12 +72,13 @@ export function useHome() {
 
   const loadData = useCallback(async () => {
     try {
+      setError(null);
       const [
-        { data: gData },
-        { data: mData },
-        { data: grpData },
-        { data: gmData },
-        { data: rData },
+        { data: gData, error: gErr },
+        { data: mData, error: mErr },
+        { data: grpData, error: grpErr },
+        { data: gmData, error: gmErr },
+        { data: rData, error: rErr },
       ] = await Promise.all([
         supabase
           .from('games')
@@ -100,6 +102,12 @@ export function useHome() {
           .select('*')
           .eq('is_archived', 0),
       ]);
+
+      if (gErr) throw new Error(`対局データの取得に失敗しました: ${gErr.message}`);
+      if (mErr) throw new Error(`メンバーデータの取得に失敗しました: ${mErr.message}`);
+      if (grpErr) throw new Error(`グループデータの取得に失敗しました: ${grpErr.message}`);
+      if (gmErr) throw new Error(`グループ所属データの取得に失敗しました: ${gmErr.message}`);
+      if (rErr) throw new Error(`ルールデータの取得に失敗しました: ${rErr.message}`);
 
       if (gData) setGames(gData);
       if (mData) setMembers(mData);
@@ -172,6 +180,8 @@ export function useHome() {
       } catch (restoreErr) {
         console.warn('Failed to restore last game setup:', restoreErr);
       }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'データの取得に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -356,6 +366,7 @@ export function useHome() {
     groupMemberships,
     rules,
     loading,
+    error,
     selectedGroupId,
     selectedRuleId,
     selectedMembers,
