@@ -1,23 +1,6 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { YakumanDisplayItem } from '@/hooks/useStatsData';
-import { GameData } from '@/lib/mahjong/statsCalc';
-
-// stats/page.tsx 内のフィルタリングロジックを純粋関数としてテスト検証
-function filterYakumanRecords(
-  records: YakumanDisplayItem[],
-  effectiveGames: { game_id: string }[],
-  includeGuests: boolean,
-  guestNames: Set<string>
-): YakumanDisplayItem[] {
-  const validGameIds = new Set(effectiveGames.map((g) => g.game_id));
-  return records.filter((yr) => {
-    // 1. 試合フィルター
-    if (!validGameIds.has(yr.game_id)) return false;
-    // 2. ゲストフィルター
-    if (!includeGuests && guestNames.has(yr.member_name)) return false;
-    return true;
-  });
-}
+import { filterYakumanRecords, GameData } from '@/lib/mahjong/statsCalc';
 
 describe('Yakuman records stats filter integration', () => {
   // テスト用モックデータ
@@ -27,7 +10,7 @@ describe('Yakuman records stats filter integration', () => {
       played_at: '2026-09-05T00:00:00Z',
       group_id: 'grp-shinseki',
       rule_name: '親族麻雀',
-      rule_config: {} as any,
+      rule_config: {},
       participants: [
         { seat: 1, member_id: 'm-otchan', name: 'オッチャン', final_score: 45000, rank: 1, point: 55 },
         { seat: 2, member_id: 'm-guest', name: 'ゲストA', final_score: 25000, rank: 2, point: 5 },
@@ -40,7 +23,7 @@ describe('Yakuman records stats filter integration', () => {
       played_at: '2025-01-05T10:00:00Z',
       group_id: 'grp-league',
       rule_name: 'Mリーグ',
-      rule_config: {} as any,
+      rule_config: {},
       participants: [
         { seat: 1, member_id: 'm-taro', name: '太郎', final_score: 40000, rank: 1, point: 50 },
         { seat: 2, member_id: 'm-guest', name: 'ゲストA', final_score: 30000, rank: 2, point: 10 },

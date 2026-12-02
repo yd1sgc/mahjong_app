@@ -207,7 +207,7 @@ function GameContent() {
   }
 
   return (
-    <main className="w-full h-[100dvh] max-h-[100dvh] bg-black text-white flex flex-col justify-between max-w-xl mx-auto p-2.5 sm:p-3 select-none touch-manipulation overflow-hidden md:max-w-5xl md:h-auto md:min-h-[100dvh] md:max-h-none md:justify-start md:p-6 md:overflow-y-auto">
+    <main className="w-full min-h-[100dvh] bg-black text-white flex flex-col justify-between max-w-xl mx-auto p-2.5 sm:p-3 select-none touch-manipulation overflow-y-auto md:max-w-5xl md:h-auto md:min-h-[100dvh] md:max-h-none md:justify-start md:p-6 md:overflow-y-auto">
       {/* 上部ヘッダー */}
       <header className="flex items-center justify-between py-1.5 border-b border-neutral-800 shrink-0 md:pb-3 md:mb-4">
         <Link
@@ -267,9 +267,9 @@ function GameContent() {
       )}
 
       {/* 対局メインコンテンツ (モバイル: 縦並び1画面 / PC: 左右2カラム) */}
-      <div className="flex-1 flex flex-col justify-between overflow-hidden md:flex-row md:items-start md:gap-8 md:overflow-visible">
+      <div className="flex-1 flex flex-col justify-between overflow-visible md:flex-row md:items-start md:gap-8 md:overflow-visible">
         {/* 左カラム: スコアボード (中央メイン・4行リスト) */}
-        <div className="flex-1 flex flex-col justify-center my-auto overflow-hidden md:my-0 md:overflow-visible md:w-[60%]">
+        <div className="flex-1 flex flex-col justify-center my-auto overflow-visible md:my-0 md:overflow-visible md:w-[60%]">
           <ScoreBoard
             players={players}
             gameState={gameState}
@@ -369,7 +369,8 @@ function GameContent() {
         const initScore = Number(ruleConfig?.basic?.init_score ?? ruleConfig?.init_score ?? 25000);
         const expectedTotalScore = initScore * (players.length || 4);
         const isScoreMismatch = totalScore !== expectedTotalScore;
-        const isPtMismatch = Math.abs(totalPt) > 0.05;
+        const expectedTotalPt = -(settlement?.reduce((acc, r) => acc + (r.chomboPenalty ?? 0), 0) ?? 0);
+        const isPtMismatch = Math.abs(totalPt - expectedTotalPt) > 0.05;
         const hasMismatch = isScoreMismatch || isPtMismatch;
 
         return (

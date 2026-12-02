@@ -66,7 +66,10 @@ async function run() {
     'yakuman_records',
     'members',
     'groups',
+    'group_memberships',
     'rule_templates',
+    'drafts',
+    'schema_meta',
   ];
 
   const backupData = {

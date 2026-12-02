@@ -164,3 +164,32 @@ export function validateGroupInput(
 
   return { valid: true, trimmedName: trimmed };
 }
+
+/**
+ * グループ作成時の一意な display_id を生成する純粋関数
+ * 日本語のみのグループ名や既存スラッグ重複時は UUID 先頭を用いて一意化する
+ */
+export function generateUniqueGroupDisplayId(
+  groupName: string,
+  existingDisplayIds: string[],
+  uuid: string
+): string {
+  const base = groupName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 10);
+  const existing = new Set(existingDisplayIds);
+
+  if (base.length > 0 && !existing.has(base)) {
+    return base;
+  }
+
+  const compactUuid = uuid.replace(/-/g, '').toLowerCase();
+  const shortFallback = `grp_${compactUuid.slice(0, 6)}`;
+  if (!existing.has(shortFallback)) {
+    return shortFallback;
+  }
+
+  return `grp_${compactUuid.slice(0, 12)}`;
+}

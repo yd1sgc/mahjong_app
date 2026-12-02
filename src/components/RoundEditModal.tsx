@@ -52,6 +52,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
     total: number;
     han: number;
     fu: number;
+    yakuman_names?: string[];
   }[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -67,6 +68,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
     setLoser(target.loser);
     setScore(target.score || 0);
     setHan(target.han || 1);
+    setFu(target.fu || 30);
     const initialRiichi = target.riichi || [];
     setRiichi(initialRiichi);
     setFuro(target.furo || []);
@@ -83,6 +85,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
           total: w.points_data?.total || 0,
           han: w.points_data?.han || 1,
           fu: w.points_data?.fu || 30,
+          yakuman_names: w.points_data?.yakuman_names,
         }))
       );
     } else {
@@ -126,6 +129,9 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                 total: mw.total,
                 han: mw.han,
                 fu: mw.fu,
+                ...(mw.yakuman_names && mw.yakuman_names.length > 0
+                  ? { yakuman_names: mw.yakuman_names }
+                  : {}),
               },
             }))
           : undefined,

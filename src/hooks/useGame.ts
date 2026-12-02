@@ -112,7 +112,8 @@ export function useGame(gameId: string) {
       gameState.scores,
       ruleConfig,
       gameState.riichiStick,
-      lastRound
+      lastRound,
+      gameState.roundHistory
     );
   }, [gameState, players, ruleConfig]);
 

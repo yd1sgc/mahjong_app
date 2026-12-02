@@ -12,6 +12,7 @@ import { MemberRow, GroupRow, RuleTemplateRow } from '@/types/database';
 import {
   validateMemberInput,
   validateGroupInput,
+  generateUniqueGroupDisplayId,
   MAX_MEMBER_NAME_LENGTH,
   MAX_GROUP_NAME_LENGTH,
 } from '@/lib/mahjong/validation';
@@ -314,7 +315,11 @@ export default function GroupsManagePage() {
       setGroupError(null);
 
       const newGroupId = crypto.randomUUID();
-      const displayId = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10) || 'grp';
+      const displayId = generateUniqueGroupDisplayId(
+        trimmed,
+        groups.map((g) => g.display_id),
+        newGroupId
+      );
 
       // (1) groups レコード作成
       const { error: gErr } = await supabase.from('groups').insert({

@@ -369,7 +369,7 @@ export function checkGameEnd(
         if (roundHistory.length > 0) {
           const lastRound = roundHistory[roundHistory.length - 1];
           if (lastRound.kyoku_name === getRoundName(roundIdx)) {
-            if (detail.agari_yame ?? true) {
+            if (detail.agari_yame !== false && detail.agari_yame !== 'none') {
               const winT = lastRound.win_type;
               if (
                 (winT === 'ron' || winT === 'tsumo') &&
@@ -433,6 +433,7 @@ export interface SettlementPlayerResult {
   rank: number; // 1〜4
   point: number; // ウマオカ・飛び賞計算後の確定pt (例: 58.0)
   tobiPoint?: number; // 飛び賞による移動pt (例: +10.0, -10.0, 0.0)
+  chomboPenalty?: number; // チョンボ（最終pt減点方式）による減点pt (例: 20.0, 0)
 }
 
 /**
@@ -612,7 +613,8 @@ export function calculateGameSettlement(
   scores: Record<string, number>,
   ruleConfig: RuleConfig = {},
   remainingRiichiSticks: number = 0,
-  lastRound?: RoundRecord
+  lastRound?: RoundRecord,
+  roundHistory?: RoundRecord[]
 ): SettlementPlayerResult[] {
   const riichiPt = ruleConfig.detail?.riichi_pt ?? 1000;
   const stickBonus = remainingRiichiSticks * riichiPt;
@@ -657,10 +659,26 @@ export function calculateGameSettlement(
     topPlayer
   );
 
-  // 5. ポイント計算（ウマオカ + 飛び賞）
+  // 5. チョンボ回数集計（pt_penalty 設定時のみ適用）およびポイント計算（ウマオカ + 飛び賞）
+  const chomboCounts: Record<string, number> = {};
+  const isPtPenalty = ruleConfig.detail?.chombo_rule === 'pt_penalty';
+  if (isPtPenalty && roundHistory && roundHistory.length > 0) {
+    for (const r of roundHistory) {
+      if (r.win_type === 'chombo') {
+        const chomboPlayer = r.winner || r.loser || '';
+        if (chomboPlayer) {
+          chomboCounts[chomboPlayer] = (chomboCounts[chomboPlayer] ?? 0) + 1;
+        }
+      }
+    }
+  }
+  const chomboPtPerCount = ruleConfig.detail?.chombo_pt ?? 20;
+
   const results: SettlementPlayerResult[] = rawList.map((item, idx) => {
     const rank = idx + 1;
-    const basePt = calcPoint(item.finalScore, rank, ruleConfig);
+    const chomboCount = isPtPenalty ? (chomboCounts[item.player] ?? 0) : 0;
+    const chomboPenalty = chomboCount * chomboPtPerCount;
+    const basePt = calcPoint(item.finalScore, rank, ruleConfig, chomboCount);
     const tobiPt = tobiBonusMap[item.player] ?? 0;
     const totalPt = roundTo1Decimal(basePt + tobiPt);
     return {
@@ -668,12 +686,14 @@ export function calculateGameSettlement(
       rank,
       point: totalPt,
       tobiPoint: tobiPt,
+      chomboPenalty,
     };
   });
 
-  // 6. ゼロ和検算（端数調整）
+  // 6. ゼロ和検算（端数調整：チョンボpt減点分はトップに吸収させない）
   const totalPt = results.reduce((sum, r) => sum + r.point, 0);
-  const roundedDiff = Math.round(totalPt * 10) / 10;
+  const expectedTotalPt = -results.reduce((sum, r) => sum + (r.chomboPenalty ?? 0), 0);
+  const roundedDiff = Math.round((totalPt - expectedTotalPt) * 10) / 10;
   if (Math.abs(roundedDiff) > 0.0001 && results.length > 0) {
     results[0].point = Math.round((results[0].point - roundedDiff) * 10) / 10;
   }

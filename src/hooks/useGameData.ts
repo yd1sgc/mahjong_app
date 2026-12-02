@@ -6,17 +6,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { recalculateState } from '@/lib/mahjong/rules';
+import { mapDbRoundsToRecords, RoundWithSeats } from '@/lib/mahjong/roundMapper';
 import {
   GameStateSnapshot,
-  RoundRecord,
   RuleConfig,
-  WinType,
 } from '@/types/mahjong';
 import {
   GameRow,
   GameParticipantRow,
-  RoundRow,
-  RoundSeatRow,
+  YakumanRecordRow,
 } from '@/types/database';
 
 export interface UseGameDataReturn {
@@ -79,11 +77,12 @@ export function useGameData(
             setError(null);
           }
 
-          // (1)〜(4) games, game_participants, rounds, auth をPromise.allで一括並列取得
+          // (1)〜(5) games, game_participants, rounds, yakuman_records, auth をPromise.allで一括並列取得
           const [
             { data: gameData, error: gameErr },
             { data: partData, error: partErr },
             { data: roundRows, error: roundErr },
+            { data: yakumanRows, error: yakumanErr },
             { data: authData },
           ] = await Promise.all([
             supabase
@@ -101,6 +100,10 @@ export function useGameData(
               .select('*, round_seats(*)')
               .eq('game_id', gameId)
               .order('round_index', { ascending: true }),
+            supabase
+              .from('yakuman_records')
+              .select('*')
+              .eq('game_id', gameId),
             supabase.auth.getUser(),
           ]);
 
@@ -118,6 +121,10 @@ export function useGameData(
             throw new Error(roundErr.message);
           }
 
+          if (yakumanErr) {
+            throw new Error(yakumanErr.message);
+          }
+
           const gRow = gameData as GameRow;
           setGame(gRow);
           const parsedRule = (gRow.rule_config_snapshot as unknown as RuleConfig) || {};
@@ -128,58 +135,12 @@ export function useGameData(
           const playerList = partList.map((p) => p.player_name_snapshot);
           setPlayers(playerList);
 
-          type RoundWithSeats = RoundRow & { round_seats: RoundSeatRow[] };
           const typedRounds = (roundRows || []) as unknown as RoundWithSeats[];
-
-          // RoundRecord 形式へマッピング
-          const history: RoundRecord[] = typedRounds.map((r) => {
-            const seats = r.round_seats || [];
-            const winnerSeats = seats.filter((s) => s.is_winner === 1);
-            const winnerSeat = winnerSeats[0] || null;
-            const loserSeat = seats.find((s) => s.is_loser === 1);
-            const riichiSeats = seats.filter((s) => s.is_riichi === 1);
-            const tenpaiSeats = seats.filter((s) => s.is_tenpai === 1);
-
-            const winnerPart = winnerSeat
-              ? partList.find((p) => p.member_id === winnerSeat.member_id)
-              : null;
-            const loserPart = loserSeat
-              ? partList.find((p) => p.member_id === loserSeat.member_id)
-              : null;
-
-            const multiWins =
-              r.result_type === 'multi_ron'
-                ? winnerSeats.map((ws) => {
-                    const p = partList.find((pt) => pt.member_id === ws.member_id);
-                    return {
-                      winner: p?.player_name_snapshot || '',
-                      points_data: {
-                        total: ws.base_point,
-                        han: ws.han || 1,
-                        fu: ws.fu || 30,
-                      },
-                    };
-                  })
-                : undefined;
-
-            return {
-              round_id: r.round_id,
-              round_index: r.round_index,
-              kyoku_name: r.kyoku_name,
-              honba: r.honba,
-              win_type: r.result_type as WinType,
-              winner: winnerPart?.player_name_snapshot || null,
-              loser: loserPart?.player_name_snapshot || null,
-              score: winnerSeat?.base_point || 0,
-              riichi: riichiSeats
-                .map((s) => partList.find((p) => p.member_id === s.member_id)?.player_name_snapshot)
-                .filter((name): name is string => Boolean(name)),
-              tenpai: tenpaiSeats
-                .map((s) => partList.find((p) => p.member_id === s.member_id)?.player_name_snapshot)
-                .filter((name): name is string => Boolean(name)),
-              multi_wins: multiWins,
-            };
-          });
+          const history = mapDbRoundsToRecords(
+            typedRounds,
+            partList,
+            (yakumanRows || []) as YakumanRecordRow[]
+          );
 
           // ドメイン層による現在状態の再計算
           const computed = recalculateState(

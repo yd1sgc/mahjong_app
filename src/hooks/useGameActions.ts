@@ -439,7 +439,8 @@ export function useGameActions({
         gameState.scores,
         ruleConfig,
         gameState.riichiStick,
-        lastRound
+        lastRound,
+        gameState.roundHistory
       );
 
       const settlementPayload = settlements.map((s) => ({

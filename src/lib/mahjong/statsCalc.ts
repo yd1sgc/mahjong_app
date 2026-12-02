@@ -683,3 +683,20 @@ export function calculateCompatibilityMatrix(
 
   return diffMap;
 }
+
+/**
+ * 試合フィルターとゲスト除外設定に基づき役満記録を絞り込む純粋関数
+ */
+export function filterYakumanRecords<T extends { game_id: string; member_name: string }>(
+  records: T[],
+  effectiveGames: { game_id: string }[],
+  includeGuests: boolean,
+  guestNames: Set<string>
+): T[] {
+  const validGameIds = new Set(effectiveGames.map((g) => g.game_id));
+  return records.filter((yr) => {
+    if (!validGameIds.has(yr.game_id)) return false;
+    if (!includeGuests && guestNames.has(yr.member_name)) return false;
+    return true;
+  });
+}

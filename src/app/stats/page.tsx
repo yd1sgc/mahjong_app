@@ -15,6 +15,7 @@ import {
   calculateChartData,
   calculateRecords,
   calculateCompatibilityMatrix,
+  filterYakumanRecords,
 } from '@/lib/mahjong/statsCalc';
 import { GameFilterAccordion } from '@/components/stats/GameFilterAccordion';
 import { GameStatsTable } from '@/components/stats/GameStatsTable';
@@ -233,14 +234,7 @@ export default function StatsPage() {
 
   // ── フィルター適用後の役満記録 ──
   const effectiveYakumanRecords = useMemo(() => {
-    const validGameIds = new Set(effectiveGames.map((g) => g.game_id));
-    return yakumanRecords.filter((yr) => {
-      // 1. 試合フィルター（グループ・ルール・年・試合個別選択）
-      if (!validGameIds.has(yr.game_id)) return false;
-      // 2. ゲストフィルター
-      if (!includeGuests && guestNames.has(yr.member_name)) return false;
-      return true;
-    });
+    return filterYakumanRecords(yakumanRecords, effectiveGames, includeGuests, guestNames);
   }, [yakumanRecords, effectiveGames, includeGuests, guestNames]);
 
   // ── 相性マトリクス ──
