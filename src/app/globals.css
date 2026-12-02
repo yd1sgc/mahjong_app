@@ -20,6 +20,7 @@
   --color-stats-accent: #d4a843;
   --color-stats-plus: #58a6ff;
   --color-stats-minus: #e56b73;
+  --color-stats-ok: #4fd1a5;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

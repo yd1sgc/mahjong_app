@@ -257,7 +257,7 @@ export default function AggregatePage() {
           <div className="flex items-center gap-2 min-w-0">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
-                isZeroSumValid ? 'bg-stats-plus' : 'bg-stats-minus animate-pulse'
+                isZeroSumValid ? 'bg-stats-ok' : 'bg-stats-minus animate-pulse'
               }`}
             />
             <span className="text-xs font-semibold truncate">
@@ -265,7 +265,7 @@ export default function AggregatePage() {
             </span>
             <span
               className={`text-xs tabular-nums font-semibold ${
-                isZeroSumValid ? 'text-stats-plus' : 'text-stats-minus'
+                isZeroSumValid ? 'text-stats-ok' : 'text-stats-minus'
               }`}
             >
               ({totalPtSum > 0 ? `+${totalPtSum.toFixed(1)}` : totalPtSum.toFixed(1)} pt)
@@ -337,7 +337,7 @@ export default function AggregatePage() {
                   </td>
                   <td
                     className={`py-2.5 px-4 text-right text-sm tabular-nums ${
-                      isZeroSumValid ? 'text-stats-plus' : 'text-stats-minus'
+                      isZeroSumValid ? 'text-stats-ok' : 'text-stats-minus'
                     }`}
                   >
                     {totalPtSum > 0 ? `+${totalPtSum.toFixed(1)}` : totalPtSum.toFixed(1)} pt

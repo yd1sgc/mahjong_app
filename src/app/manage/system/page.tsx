@@ -119,8 +119,8 @@ export default function SystemManagePage() {
                   </button>
                 </div>
               ) : (
-                <span className="font-semibold text-stats-plus flex items-center gap-1.5 shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-stats-plus" />
+                <span className="font-semibold text-stats-ok flex items-center gap-1.5 shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-stats-ok" />
                   正常稼働中
                 </span>
               )}

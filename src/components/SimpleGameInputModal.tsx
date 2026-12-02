@@ -175,8 +175,8 @@ export function SimpleGameInputModal({
         {/* 完了画面 */}
         {savedResult ? (
           <div className="flex flex-col gap-4 py-2">
-            <div className="p-4 rounded-sm bg-slate-bg border border-stats-plus/50 text-center">
-              <span className="text-xs font-semibold text-stats-plus block mb-1">
+            <div className="p-4 rounded-sm bg-slate-bg border border-stats-ok/50 text-center">
+              <span className="text-xs font-semibold text-stats-ok block mb-1">
                 記録完了
               </span>
               <p className="text-base font-bold text-stats-text">
@@ -257,7 +257,7 @@ export function SimpleGameInputModal({
             <div
               className={`p-3 rounded-sm border flex items-center justify-between font-semibold text-xs sm:text-sm tabular-nums ${
                 isValidTotal
-                  ? 'bg-slate-bg border-stats-plus/50 text-stats-plus'
+                  ? 'bg-slate-bg border-stats-ok/50 text-stats-ok'
                   : 'bg-rose-950/40 border-rose-800/70 text-stats-minus'
               }`}
             >
@@ -371,7 +371,7 @@ export function SimpleGameInputModal({
                 onClick={handleSave}
                 className={`flex-2 h-10 rounded-sm text-xs font-semibold border transition-colors ${
                   isValidTotal && !saving
-                    ? 'bg-slate-elevated hover:bg-slate-border border-stats-plus/70 text-stats-plus cursor-pointer'
+                    ? 'bg-slate-elevated hover:bg-slate-border border-stats-ok/70 text-stats-ok cursor-pointer'
                     : 'bg-slate-bg border-slate-border-subtle text-stats-muted/50 cursor-not-allowed'
                 }`}
               >
