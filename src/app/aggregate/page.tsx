@@ -57,9 +57,10 @@ export default function AggregatePage() {
   };
 
   // 選択試合に基づく集計計算（選択状態が変わった時のみ再計算）
-  const { selectedGames, aggregatedPlayers, totalPtSum, isZeroSumValid } = useMemo(() => {
+  const { selectedGames, hasInProgressSelected, aggregatedPlayers, totalPtSum, isZeroSumValid } = useMemo(() => {
     const selectedIdSet = new Set(selectedGameIds);
     const filteredGames = games.filter((g) => selectedIdSet.has(g.game_id));
+    const hasInProgress = filteredGames.some((g) => g.isInProgress);
 
     const playerMap = new Map<string, PlayerAggregate>();
 
@@ -98,6 +99,7 @@ export default function AggregatePage() {
 
     return {
       selectedGames: filteredGames,
+      hasInProgressSelected: hasInProgress,
       aggregatedPlayers: sortedPlayers,
       totalPtSum: sumPt,
       isZeroSumValid: Math.abs(sumPt) < 0.05,
@@ -107,8 +109,11 @@ export default function AggregatePage() {
   // 結果コピー
   const handleCopy = async () => {
     if (aggregatedPlayers.length === 0) return;
+    const header = hasInProgressSelected
+      ? `【合計集計】${selectedGames.length}試合（進行中含む）`
+      : `【合計集計】${selectedGames.length}試合`;
     const lines = [
-      `【合計集計】${selectedGames.length}試合`,
+      header,
       ...aggregatedPlayers.map((p, idx) => {
         const ptStr = p.totalPt > 0 ? `+${p.totalPt.toFixed(1)}` : p.totalPt.toFixed(1);
         return `${idx + 1}位 ${p.name} ${ptStr}pt`;
@@ -158,9 +163,16 @@ export default function AggregatePage() {
           <span className="text-xs font-semibold text-stats-muted">
             対象試合
           </span>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/50 tabular-nums">
-            {selectedGameIds.length} 試合
-          </span>
+          <div className="flex items-center gap-1.5">
+            {hasInProgressSelected && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/60">
+                進行中含む
+              </span>
+            )}
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/50 tabular-nums">
+              {selectedGameIds.length} 試合
+            </span>
+          </div>
         </div>
 
         {/* 直近試合数セレクター ＆ 解除ボタン */}
@@ -232,6 +244,11 @@ export default function AggregatePage() {
                       <span className="shrink-0 text-stats-muted tabular-nums text-[11px]">#{games.length - idx}</span>
                       <span className="shrink-0 tabular-nums text-stats-muted text-[11px]">{g.played_at.slice(5, 10).replace('-', '/')}</span>
                       <span className="text-xs font-medium text-stats-text truncate">{g.rule_name}</span>
+                      {g.isInProgress && (
+                        <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/60">
+                          進行中
+                        </span>
+                      )}
                     </div>
                     <div className="w-24 shrink-0 flex items-center text-[11px] justify-end">
                       <span className="text-stats-muted shrink-0">1位:</span>

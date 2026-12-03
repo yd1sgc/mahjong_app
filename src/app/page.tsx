@@ -33,7 +33,7 @@ export default function HomePage() {
     setSelectedMembers,
     handleGroupChange,
     resetSetup,
-    rotateSeats,
+    shuffleSeats,
     getAvailableMembersForSeat,
     isReadyToCreate,
     simpleGameGroupId,
@@ -438,11 +438,14 @@ export default function HomePage() {
                 {selectedMembers.filter(Boolean).length === 4 && (
                   <button
                     type="button"
-                    onClick={rotateSeats}
+                    onClick={() => {
+                      shuffleSeats();
+                      setSwapSourceIdx(null);
+                    }}
                     className="text-[11px] text-stats-accent hover:underline font-medium cursor-pointer"
-                    title="4名の座順を時計回りに1席ずらします"
+                    title="4名の座順をランダムにシャッフルします"
                   >
-                    ローテーション
+                    シャッフル
                   </button>
                 )}
               </div>

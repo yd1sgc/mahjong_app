@@ -48,6 +48,35 @@ export async function persistSimpleGame(payload: SimpleGamePayload): Promise<voi
   }
 }
 
+function getUniformRandomInt(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+    let value: number;
+    do {
+      crypto.getRandomValues(buf);
+      value = buf[0];
+    } while (value >= limit);
+    return value % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+export function shuffleSeatOrder<T>(
+  items: readonly T[],
+  randomInt: (maxExclusive: number) => number = getUniformRandomInt
+): T[] {
+  const next = [...items];
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    const tmp = next[i];
+    next[i] = next[j];
+    next[j] = tmp;
+  }
+  return next;
+}
+
 function persistLastGameSetup(setup: LastGameSetup): void {
   if (typeof window === 'undefined') return;
   try {
@@ -227,8 +256,8 @@ export function useHome() {
     setSelectedMembers(['', '', '', '']);
   }, []);
 
-  const rotateSeats = useCallback(() => {
-    setSelectedMembers(([e, s, w, n]) => [s, w, n, e]);
+  const shuffleSeats = useCallback(() => {
+    setSelectedMembers((prev) => shuffleSeatOrder(prev));
   }, []);
 
   const getAvailableMembersForSeat = useCallback(
@@ -374,7 +403,7 @@ export function useHome() {
     setSelectedMembers,
     handleGroupChange,
     resetSetup,
-    rotateSeats,
+    shuffleSeats,
     getAvailableMembersForSeat,
     isReadyToCreate,
     simpleGameGroupId: simpleGameGroupId || '',
