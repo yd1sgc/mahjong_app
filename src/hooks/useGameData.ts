@@ -6,7 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { recalculateState } from '@/lib/mahjong/rules';
-import { mapDbRoundsToRecords, RoundWithSeats } from '@/lib/mahjong/roundMapper';
+import { mapDbRoundsToRecords } from '@/lib/mahjong/roundMapper';
+import {
+  parseRoundsWithSeats,
+  parseRuleConfig,
+  resolveIsRecorder,
+} from '@/lib/mahjong/gamePayloads';
 import {
   GameStateSnapshot,
   RuleConfig,
@@ -51,6 +56,7 @@ export function useGameData(
   const activeFetchPromiseRef = useRef<Promise<void> | null>(null);
   const nextFetchPromiseRef = useRef<Promise<void> | null>(null);
   const isMountedRef = useRef(true);
+  const currentUserIdRef = useRef<string | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // マウント状態ライフサイクル管理（アンマウント後の非同期コールバック防止）
@@ -63,145 +69,147 @@ export function useGameData(
 
   // 1. 対局データの読み込み（Promise合流・直列化保証）
   const fetchGameData = useCallback((): Promise<void> => {
-    if (!gameId || !isMountedRef.current) {
-      return Promise.resolve();
-    }
+    const runFetch = (): Promise<void> => {
+      if (!gameId || !isMountedRef.current) {
+        return Promise.resolve();
+      }
 
-    // A. 現在フェッチが走っていない場合: 直ちにフェッチを開始
-    if (!activeFetchPromiseRef.current) {
-      const execute = async () => {
-        try {
-          if (isMountedRef.current) {
-            setLoading(true);
-            setError(null);
+      // A. 現在フェッチが走っていない場合: 直ちにフェッチを開始
+      if (!activeFetchPromiseRef.current) {
+        const execute = async () => {
+          try {
+            if (isMountedRef.current) {
+              setLoading(true);
+              setError(null);
+            }
+
+            // (1)〜(5) games, game_participants, rounds, yakuman_records, auth をPromise.allで一括並列取得
+            const [
+              { data: gameData, error: gameErr },
+              { data: partData, error: partErr },
+              { data: roundRows, error: roundErr },
+              { data: yakumanRows, error: yakumanErr },
+              { data: authData },
+            ] = await Promise.all([
+              supabase
+                .from('games')
+                .select('*')
+                .eq('game_id', gameId)
+                .single(),
+              supabase
+                .from('game_participants')
+                .select('*')
+                .eq('game_id', gameId)
+                .order('seat', { ascending: true }),
+              supabase
+                .from('rounds')
+                .select('*, round_seats(*)')
+                .eq('game_id', gameId)
+                .order('round_index', { ascending: true }),
+              supabase
+                .from('yakuman_records')
+                .select('*')
+                .eq('game_id', gameId),
+              supabase.auth.getUser(),
+            ]);
+
+            if (!isMountedRef.current) return;
+
+            if (gameErr || !gameData) {
+              throw new Error(gameErr?.message || '対局が見つかりません');
+            }
+
+            if (partErr) {
+              throw new Error(partErr.message);
+            }
+
+            if (roundErr) {
+              throw new Error(roundErr.message);
+            }
+
+            if (yakumanErr) {
+              throw new Error(yakumanErr.message);
+            }
+
+            const gRow = gameData as GameRow;
+            setGame(gRow);
+            const parsedRule = parseRuleConfig(gRow.rule_config_snapshot);
+            setRuleConfig(parsedRule);
+
+            const partList = (partData || []) as GameParticipantRow[];
+            setParticipants(partList);
+            const playerList = partList.map((p) => p.player_name_snapshot);
+            setPlayers(playerList);
+
+            const typedRounds = parseRoundsWithSeats(roundRows);
+            const history = mapDbRoundsToRecords(
+              typedRounds,
+              partList,
+              (yakumanRows || []) as YakumanRecordRow[]
+            );
+
+            // ドメイン層による現在状態の再計算
+            const computed = recalculateState(
+              playerList,
+              parsedRule.basic?.init_score ?? 25000,
+              parsedRule,
+              history
+            );
+
+            // (4) 記録係判定（authDataはPromise.allで取得済み）
+            currentUserIdRef.current = authData?.user?.id ?? null;
+            const localToken =
+              typeof window !== 'undefined'
+                ? localStorage.getItem(recorderTokenKey)
+                : null;
+
+            setIsRecorder(
+              resolveIsRecorder(gRow, currentUserIdRef.current, localToken)
+            );
+
+            setBaseState(computed);
+          } catch (e: unknown) {
+            if (isMountedRef.current) {
+              const msg = e instanceof Error ? e.message : 'データ読み込みに失敗しました';
+              setError(msg);
+            }
+          } finally {
+            activeFetchPromiseRef.current = null;
+            if (isMountedRef.current) {
+              setLoading(false);
+            }
           }
+        };
 
-          // (1)〜(5) games, game_participants, rounds, yakuman_records, auth をPromise.allで一括並列取得
-          const [
-            { data: gameData, error: gameErr },
-            { data: partData, error: partErr },
-            { data: roundRows, error: roundErr },
-            { data: yakumanRows, error: yakumanErr },
-            { data: authData },
-          ] = await Promise.all([
-            supabase
-              .from('games')
-              .select('*')
-              .eq('game_id', gameId)
-              .single(),
-            supabase
-              .from('game_participants')
-              .select('*')
-              .eq('game_id', gameId)
-              .order('seat', { ascending: true }),
-            supabase
-              .from('rounds')
-              .select('*, round_seats(*)')
-              .eq('game_id', gameId)
-              .order('round_index', { ascending: true }),
-            supabase
-              .from('yakuman_records')
-              .select('*')
-              .eq('game_id', gameId),
-            supabase.auth.getUser(),
-          ]);
+        const promise = execute();
+        activeFetchPromiseRef.current = promise;
+        return promise;
+      }
 
+      // B. 現在フェッチが実行中の場合:
+      // すでに「次回予約Promise」が存在すれば、その予約Promiseを返却して合流（3回以上の重複通信を防止）
+      if (nextFetchPromiseRef.current) {
+        return nextFetchPromiseRef.current;
+      }
+
+      // 「現在のフェッチが完了した直後に、必ず最新データをもう1度取得する」Promiseを予約
+      const nextPromise = activeFetchPromiseRef.current
+        .then(() => {
+          nextFetchPromiseRef.current = null;
           if (!isMountedRef.current) return;
+          return runFetch();
+        })
+        .catch(() => {
+          nextFetchPromiseRef.current = null;
+          if (!isMountedRef.current) return;
+          return runFetch();
+        });
 
-          if (gameErr || !gameData) {
-            throw new Error(gameErr?.message || '対局が見つかりません');
-          }
+      nextFetchPromiseRef.current = nextPromise;
+      return nextPromise;
+    };
 
-          if (partErr) {
-            throw new Error(partErr.message);
-          }
-
-          if (roundErr) {
-            throw new Error(roundErr.message);
-          }
-
-          if (yakumanErr) {
-            throw new Error(yakumanErr.message);
-          }
-
-          const gRow = gameData as GameRow;
-          setGame(gRow);
-          const parsedRule = (gRow.rule_config_snapshot as unknown as RuleConfig) || {};
-          setRuleConfig(parsedRule);
-
-          const partList = (partData || []) as GameParticipantRow[];
-          setParticipants(partList);
-          const playerList = partList.map((p) => p.player_name_snapshot);
-          setPlayers(playerList);
-
-          const typedRounds = (roundRows || []) as unknown as RoundWithSeats[];
-          const history = mapDbRoundsToRecords(
-            typedRounds,
-            partList,
-            (yakumanRows || []) as YakumanRecordRow[]
-          );
-
-          // ドメイン層による現在状態の再計算
-          const computed = recalculateState(
-            playerList,
-            parsedRule.basic?.init_score ?? 25000,
-            parsedRule,
-            history
-          );
-
-          // (4) 記録係判定（authDataはPromise.allで取得済み）
-          const currentUserId = authData?.user?.id;
-          const localToken =
-            typeof window !== 'undefined'
-              ? localStorage.getItem(recorderTokenKey)
-              : null;
-
-          const isCurrentRecorder =
-            (currentUserId && currentUserId === gRow.recorder_id) ||
-            localToken === gRow.passcode;
-
-          setIsRecorder(Boolean(isCurrentRecorder));
-
-          setBaseState(computed);
-        } catch (e: unknown) {
-          if (isMountedRef.current) {
-            const msg = e instanceof Error ? e.message : 'データ読み込みに失敗しました';
-            setError(msg);
-          }
-        } finally {
-          activeFetchPromiseRef.current = null;
-          if (isMountedRef.current) {
-            setLoading(false);
-          }
-        }
-      };
-
-      const promise = execute();
-      activeFetchPromiseRef.current = promise;
-      return promise;
-    }
-
-    // B. 現在フェッチが実行中の場合:
-    // すでに「次回予約Promise」が存在すれば、その予約Promiseを返却して合流（3回以上の重複通信を防止）
-    if (nextFetchPromiseRef.current) {
-      return nextFetchPromiseRef.current;
-    }
-
-    // 「現在のフェッチが完了した直後に、必ず最新データをもう1度取得する」Promiseを予約
-    const nextPromise = activeFetchPromiseRef.current
-      .then(() => {
-        nextFetchPromiseRef.current = null;
-        if (!isMountedRef.current) return;
-        return fetchGameData();
-      })
-      .catch(() => {
-        nextFetchPromiseRef.current = null;
-        if (!isMountedRef.current) return;
-        return fetchGameData();
-      });
-
-    nextFetchPromiseRef.current = nextPromise;
-    return nextPromise;
+    return runFetch();
   }, [gameId, recorderTokenKey]);
 
   // 初回マウント時フェッチ
@@ -253,8 +261,9 @@ export function useGameData(
             typeof window !== 'undefined'
               ? localStorage.getItem(recorderTokenKey)
               : null;
-          const isNowRecorder = Boolean(localToken && localToken === updatedGame.passcode);
-          setIsRecorder(isNowRecorder);
+          setIsRecorder(
+            resolveIsRecorder(updatedGame, currentUserIdRef.current, localToken)
+          );
           debouncedFetch();
         }
       )

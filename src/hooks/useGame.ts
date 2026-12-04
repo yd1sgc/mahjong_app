@@ -33,20 +33,15 @@ export function useGame(gameId: string) {
     updateDraft,
     clearDraft,
     setFuro,
-    clearFuro,
     setRiichi,
-    clearRiichi,
     pushAction,
     removeAction,
     popAction,
     clearRoundDeclarations,
     resetAllRoundData,
+    clearAllGameStorage,
     saveRecorderToken,
     recorderTokenKey,
-    riichiKey,
-    furoKey,
-    actionHistoryKey,
-    draftKey,
   } = useGameDraft(gameId);
 
   // 2. データ取得・Realtime同期サブフック（局履歴に基づくBaseState管理）
@@ -141,10 +136,8 @@ export function useGame(gameId: string) {
     setError,
     furoDeclared,
     setFuro,
-    clearFuro,
     riichiDeclared,
     setRiichi,
-    clearRiichi,
     actionHistory,
     pushAction,
     removeAction,
@@ -152,13 +145,9 @@ export function useGame(gameId: string) {
     clearRoundDeclarations,
     clearDraft,
     resetAllRoundData,
+    clearAllGameStorage,
     saveRecorderToken,
     fetchGameData,
-    draftKey,
-    furoKey,
-    riichiKey,
-    actionHistoryKey,
-    recorderTokenKey,
   });
 
   const canUndo =

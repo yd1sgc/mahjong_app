@@ -39,7 +39,6 @@ export function useGameDraft(gameId: string) {
   const [riichiDeclared, setRiichiDeclared] = useState<string[]>([]);
   const [actionHistory, setActionHistory] = useState<RoundAction[]>([]);
   const actionHistoryRef = useRef<RoundAction[]>([]);
-  actionHistoryRef.current = actionHistory;
 
   const draftKey = `mahjong_draft_${gameId}`;
   const furoKey = `mahjong_furo_${gameId}`;
@@ -228,6 +227,14 @@ export function useGameDraft(gameId: string) {
     clearRoundDeclarations();
   }, [clearDraft, clearRoundDeclarations]);
 
+  // 対局破棄時のLocalStorage全削除（現在局データ＋記録係PIN）
+  const clearAllGameStorage = useCallback(() => {
+    resetAllRoundData();
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(recorderTokenKey);
+    }
+  }, [resetAllRoundData, recorderTokenKey]);
+
   // 記録係PINトークン取得
   const getRecorderToken = useCallback((): string | null => {
     if (typeof window === 'undefined') return null;
@@ -260,6 +267,7 @@ export function useGameDraft(gameId: string) {
     popAction,
     clearRoundDeclarations,
     resetAllRoundData,
+    clearAllGameStorage,
     getRecorderToken,
     saveRecorderToken,
     recorderTokenKey,

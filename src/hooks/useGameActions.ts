@@ -10,10 +10,14 @@ import {
   calculateGameSettlement,
   computeAllRoundsDetails,
   computeRoundSeatDetails,
-  getClosestWinner,
   recalculateState,
   canDeclareRiichi,
 } from '@/lib/mahjong/rules';
+import {
+  buildRoundSeatPayloads,
+  buildYakumanPayloads,
+  toRpcJson,
+} from '@/lib/mahjong/gamePayloads';
 import {
   GameStateSnapshot,
   RoundAction,
@@ -25,7 +29,6 @@ import {
   GameRow,
   RoundInsert,
   RoundSeatInsert,
-  Json,
 } from '@/types/database';
 
 export type UndoResult =
@@ -50,10 +53,8 @@ interface UseGameActionsProps {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   furoDeclared: string[];
   setFuro: (players: string[]) => void;
-  clearFuro: () => void;
   riichiDeclared: string[];
   setRiichi: (players: string[]) => void;
-  clearRiichi: () => void;
   actionHistory: RoundAction[];
   pushAction: (action: RoundAction) => void;
   removeAction: (type: RoundAction['type'], player: string) => void;
@@ -61,13 +62,9 @@ interface UseGameActionsProps {
   clearRoundDeclarations: () => void;
   clearDraft: () => void;
   resetAllRoundData: () => void;
+  clearAllGameStorage: () => void;
   saveRecorderToken: (pin: string) => void;
   fetchGameData: () => Promise<void>;
-  draftKey: string;
-  furoKey: string;
-  riichiKey: string;
-  actionHistoryKey: string;
-  recorderTokenKey: string;
 }
 
 export function useGameActions({
@@ -84,10 +81,8 @@ export function useGameActions({
   setError,
   furoDeclared,
   setFuro,
-  clearFuro,
   riichiDeclared,
   setRiichi,
-  clearRiichi,
   actionHistory,
   pushAction,
   removeAction,
@@ -95,13 +90,9 @@ export function useGameActions({
   clearRoundDeclarations,
   clearDraft,
   resetAllRoundData,
+  clearAllGameStorage,
   saveRecorderToken,
   fetchGameData,
-  draftKey,
-  furoKey,
-  riichiKey,
-  actionHistoryKey,
-  recorderTokenKey,
 }: UseGameActionsProps) {
   // 書き込み系非同期アクション共通の再入防止ロック
   const isBusyRef = useRef(false);
@@ -228,70 +219,19 @@ export function useGameActions({
           defaultFu: fu,
         });
 
-        const seatPayloads: RoundSeatInsert[] = computedSeats.map((s) => {
-          const part = participants.find((pt) => pt.seat === s.seat);
-          const memberId = part?.member_id || s.player;
-
-          return {
-            round_id: roundId,
-            seat: s.seat,
-            member_id: memberId,
-            base_point: s.basePoint,
-            honba_point: s.honbaPoint,
-            kyotaku_point: s.kyotakuPoint,
-            penalty_point: s.penaltyPoint,
-            score_delta: s.scoreDelta,
-            chip_delta: 0,
-            han: s.han ?? null,
-            fu: s.fu ?? null,
-            is_winner: s.isWinner ? 1 : 0,
-            is_loser: s.isLoser ? 1 : 0,
-            is_riichi: s.isRiichi ? 1 : 0,
-            is_furo: s.isFuro ? 1 : 0,
-            is_tenpai: s.isTenpai ? 1 : 0,
-          };
-        });
+        const seatPayloads = buildRoundSeatPayloads(
+          roundId,
+          computedSeats,
+          participants
+        );
 
         // 1. 役満記録ペイロードの準備（役満和了時）
-        const yakumanPayloads: {
-          game_id: string;
-          round_id: string;
-          member_id: string;
-          yakuman_name: string;
-        }[] = [];
-
-        if (newRound.win_type === 'ron' || newRound.win_type === 'tsumo') {
-          if (newRound.winner && newRound.yakuman_names && newRound.yakuman_names.length > 0) {
-            const winnerPart = participants.find((p) => p.player_name_snapshot === newRound.winner);
-            if (winnerPart) {
-              newRound.yakuman_names.forEach((yName) => {
-                yakumanPayloads.push({
-                  game_id: gameId,
-                  round_id: roundId,
-                  member_id: winnerPart.member_id,
-                  yakuman_name: yName,
-                });
-              });
-            }
-          }
-        } else if (newRound.win_type === 'multi_ron' && newRound.multi_wins) {
-          newRound.multi_wins.forEach((mw) => {
-            const yNames = mw.points_data.yakuman_names;
-            if (yNames && yNames.length > 0) {
-              const winnerPart = participants.find((p) => p.player_name_snapshot === mw.winner);
-              if (winnerPart) {
-                yNames.forEach((yName) => {
-                  yakumanPayloads.push({
-                    game_id: gameId,
-                    round_id: roundId,
-                    member_id: winnerPart.member_id,
-                    yakuman_name: yName,
-                  });
-                });
-              }
-            }
-          });
-        }
+        const yakumanPayloads = buildYakumanPayloads(
+          gameId,
+          roundId,
+          newRound,
+          participants
+        );
 
         // 2. Supabase RPC commit_round_transaction（完全不可分トランザクション実行）
         const { error: rpcErr } = await supabase.rpc('commit_round_transaction', {
@@ -302,8 +242,8 @@ export function useGameActions({
           p_honba: baseState.honba,
           p_riichi_sticks: baseState.riichiStick,
           p_result_type: newRound.win_type,
-          p_seats: seatPayloads as unknown as Json,
-          p_yakumans: yakumanPayloads as unknown as Json,
+          p_seats: toRpcJson(seatPayloads),
+          p_yakumans: toRpcJson(yakumanPayloads),
         });
 
         if (rpcErr) {
@@ -380,7 +320,6 @@ export function useGameActions({
         }
 
         setLoading(true);
-        const lastIndex = gameState.roundHistory.length - 1;
 
         // undo_round_transaction RPC による完全不可分削除（役満レコード洗替含む）
         const targetRoundId = lastRound.round_id;
@@ -459,7 +398,7 @@ export function useGameActions({
       // Supabase RPC settle_game_transaction（完全不可分トランザクション実行）
       const { error: rpcErr } = await supabase.rpc('settle_game_transaction', {
         p_game_id: gameId,
-        p_settlements: settlementPayload as unknown as Json,
+        p_settlements: toRpcJson(settlementPayload),
       });
 
       if (rpcErr) {
@@ -512,15 +451,7 @@ export function useGameActions({
         throw new Error(`対局破棄に失敗しました: ${rpcErr.message}`);
       }
 
-      clearDraft();
-      clearRoundDeclarations();
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(draftKey);
-        localStorage.removeItem(furoKey);
-        localStorage.removeItem(riichiKey);
-        localStorage.removeItem(actionHistoryKey);
-        localStorage.removeItem(recorderTokenKey);
-      }
+      clearAllGameStorage();
 
       return true;
     } catch (e: unknown) {
@@ -535,18 +466,12 @@ export function useGameActions({
     game,
     isRecorder,
     gameId,
-    clearDraft,
-    clearRoundDeclarations,
-    draftKey,
-    furoKey,
-    riichiKey,
-    actionHistoryKey,
-    recorderTokenKey,
+    clearAllGameStorage,
     setLoading,
     setError,
   ]);
 
-  // 8. 過去局の修正およびインプレース再計算・更新（DELETEゼロ、RPC依存ゼロ）
+  // 8. 過去局の修正およびインプレース再計算・更新（一括再計算・アトミックRPC更新）
   const updateRoundAndRecalculate = useCallback(
     async (targetRoundIndex: number, updatedRoundData: RoundRecord): Promise<boolean> => {
       if (!gameState || !game || !isRecorder || isBusyRef.current) return false;
@@ -601,81 +526,28 @@ export function useGameActions({
             result_type: det.resultType,
           });
 
-          for (const s of det.seatDetails) {
-            const part = participants.find((pt) => pt.seat === s.seat);
-            const memberId = part?.member_id || s.player;
-
-            seatsToUpsert.push({
-              round_id: roundId,
-              seat: s.seat,
-              member_id: memberId,
-              base_point: s.basePoint,
-              honba_point: s.honbaPoint,
-              kyotaku_point: s.kyotakuPoint,
-              penalty_point: s.penaltyPoint,
-              score_delta: s.scoreDelta,
-              chip_delta: 0,
-              is_winner: s.isWinner ? 1 : 0,
-              is_loser: s.isLoser ? 1 : 0,
-              is_riichi: s.isRiichi ? 1 : 0,
-              is_furo: s.isFuro ? 1 : 0,
-              is_tenpai: s.isTenpai ? 1 : 0,
-              han: s.han ?? null,
-              fu: s.fu ?? null,
-            });
-          }
+          seatsToUpsert.push(
+            ...buildRoundSeatPayloads(roundId, det.seatDetails, participants)
+          );
         }
 
         // 3.5. 修正対象局の役満レコードペイロード作成
-        const editYakumanPayloads: {
-          game_id: string;
-          round_id: string;
-          member_id: string;
-          yakuman_name: string;
-        }[] = [];
-
-        if (targetRoundId) {
-          if (updatedRoundData.win_type === 'ron' || updatedRoundData.win_type === 'tsumo') {
-            if (updatedRoundData.winner && updatedRoundData.yakuman_names && updatedRoundData.yakuman_names.length > 0) {
-              const winnerPart = participants.find((p) => p.player_name_snapshot === updatedRoundData.winner);
-              if (winnerPart) {
-                updatedRoundData.yakuman_names.forEach((yName) => {
-                  editYakumanPayloads.push({
-                    game_id: gameId,
-                    round_id: targetRoundId,
-                    member_id: winnerPart.member_id,
-                    yakuman_name: yName,
-                  });
-                });
-              }
-            }
-          } else if (updatedRoundData.win_type === 'multi_ron' && updatedRoundData.multi_wins) {
-            updatedRoundData.multi_wins.forEach((mw) => {
-              const yNames = mw.points_data.yakuman_names;
-              if (yNames && yNames.length > 0) {
-                const winnerPart = participants.find((p) => p.player_name_snapshot === mw.winner);
-                if (winnerPart) {
-                  yNames.forEach((yName) => {
-                    editYakumanPayloads.push({
-                      game_id: gameId,
-                      round_id: targetRoundId,
-                      member_id: winnerPart.member_id,
-                      yakuman_name: yName,
-                    });
-                  });
-                }
-              }
-            });
-          }
-        }
+        const editYakumanPayloads = targetRoundId
+          ? buildYakumanPayloads(
+              gameId,
+              targetRoundId,
+              updatedRoundData,
+              participants
+            )
+          : [];
 
         // 3.6. Supabase RPC update_round_recalculate_transaction（完全不可分トランザクション実行）
         const { error: rpcErr } = await supabase.rpc('update_round_recalculate_transaction', {
           p_game_id: gameId,
           p_target_round_id: targetRoundId || '',
-          p_rounds: roundsToUpsert as unknown as Json,
-          p_seats: seatsToUpsert as unknown as Json,
-          p_yakumans: editYakumanPayloads as unknown as Json,
+          p_rounds: toRpcJson(roundsToUpsert),
+          p_seats: toRpcJson(seatsToUpsert),
+          p_yakumans: toRpcJson(editYakumanPayloads),
         });
 
         if (rpcErr) {

@@ -286,7 +286,7 @@ export function useHome() {
       return selectedGroupId;
     }
 
-    let freeGrp = groups.find(
+    const freeGrp = groups.find(
       (g) => g.display_id === 'free' || g.group_name === 'フリー対局'
     );
 

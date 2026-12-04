@@ -4,6 +4,7 @@ import {
   calcPoint,
   calculateScore,
 } from '../src/lib/mahjong/calc';
+import type { RuleConfig } from '../src/types/mahjong';
 
 describe('calculateScore (翻数・符数からの和了点数計算)', () => {
   it('1翻30符 親ロン: 1500点', () => {
@@ -253,7 +254,7 @@ describe('Score Presets (点数プリセット定義の整合性)', () => {
     });
 
     it('calcPoint: pt_penalty ルール適用時、チョンボ回数に応じてポイントが正しく減点されること', () => {
-      const ruleWithPtPenalty = {
+      const ruleWithPtPenalty: RuleConfig = {
         basic: { return_score: 30000, uma: [20, 10, -10, -20] },
         detail: {
           chombo_rule: 'pt_penalty',
@@ -265,11 +266,11 @@ describe('Score Presets (点数プリセット定義の整合性)', () => {
       // 通常pt: (30000 - 30000)/1000 + 10 = 10.0
       // チョンボ減点: -20
       // 最終pt: -10.0
-      const pt = calcPoint(30000, 2, ruleWithPtPenalty as any, 1);
+      const pt = calcPoint(30000, 2, ruleWithPtPenalty, 1);
       expect(pt).toBe(-10);
 
       // チョンボ2回
-      const pt2 = calcPoint(30000, 2, ruleWithPtPenalty as any, 2);
+      const pt2 = calcPoint(30000, 2, ruleWithPtPenalty, 2);
       expect(pt2).toBe(-30);
     });
 

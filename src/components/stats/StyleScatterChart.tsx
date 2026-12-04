@@ -238,7 +238,7 @@ export function StyleScatterChart({ roundStats }: StyleScatterChartProps) {
     const lowIdx = Math.floor((n * 2) / 3);
 
     let high = Math.round(scores[highIdx] / 100) * 100;
-    let low = Math.round(scores[lowIdx] / 100) * 100;
+    const low = Math.round(scores[lowIdx] / 100) * 100;
 
     if (high <= low) {
       high = low + 100;

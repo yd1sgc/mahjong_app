@@ -57,7 +57,7 @@ describe('supabasePagination: fetchAllRows', () => {
     // ページサイズ 2 で合計 4 件（2 + 2 + 0）
     const page1 = [{ id: 1 }, { id: 2 }];
     const page2 = [{ id: 3 }, { id: 4 }];
-    const page3: any[] = [];
+    const page3: { id: number }[] = [];
 
     const fetcher = vi
       .fn()
