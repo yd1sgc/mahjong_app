@@ -9,6 +9,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAggregateData, GameItem } from '@/hooks/useAggregateData';
 
+const RECENT_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20] as const;
+
 interface PlayerAggregate {
   name: string;
   games: number;
@@ -36,6 +38,7 @@ export default function AggregatePage() {
 
   // 直近N試合選択
   const handleSelectRecent = (n: number) => {
+    if (Number.isNaN(n)) return;
     if (n === -1) {
       // 全試合
       setSelectedGameIds(games.map((g) => g.game_id));
@@ -43,6 +46,28 @@ export default function AggregatePage() {
       setSelectedGameIds(games.slice(0, n).map((g) => g.game_id));
     }
   };
+
+  // プルダウン表示値（selectedGameIds から決定論的に導出）
+  const recentSelectValue = useMemo(() => {
+    if (selectedGameIds.length === 0 || games.length === 0) return 'custom';
+    const selectedSet = new Set(selectedGameIds);
+    for (const n of RECENT_PRESETS) {
+      if (
+        selectedGameIds.length === n &&
+        games.length >= n &&
+        games.slice(0, n).every((g) => selectedSet.has(g.game_id))
+      ) {
+        return String(n);
+      }
+    }
+    if (
+      selectedGameIds.length === games.length &&
+      games.every((g) => selectedSet.has(g.game_id))
+    ) {
+      return '-1';
+    }
+    return 'custom';
+  }, [games, selectedGameIds]);
 
   // 全解除
   const handleClear = () => {
@@ -180,21 +205,20 @@ export default function AggregatePage() {
           <div className="flex-1 flex items-center gap-2 bg-slate-bg px-3 py-1.5 rounded-sm border border-slate-border">
             <span className="text-xs font-medium text-stats-muted shrink-0">直近:</span>
             <select
-              defaultValue="4"
+              value={recentSelectValue}
               onChange={(e) => handleSelectRecent(Number(e.target.value))}
               className="w-full bg-transparent text-xs font-semibold text-stats-text focus:outline-none cursor-pointer"
             >
-              <option value="1" className="bg-slate-surface text-stats-text">1 試合</option>
-              <option value="2" className="bg-slate-surface text-stats-text">2 試合</option>
-              <option value="3" className="bg-slate-surface text-stats-text">3 試合</option>
-              <option value="4" className="bg-slate-surface text-stats-text">4 試合</option>
-              <option value="5" className="bg-slate-surface text-stats-text">5 試合</option>
-              <option value="6" className="bg-slate-surface text-stats-text">6 試合</option>
-              <option value="8" className="bg-slate-surface text-stats-text">8 試合</option>
-              <option value="10" className="bg-slate-surface text-stats-text">10 試合</option>
-              <option value="12" className="bg-slate-surface text-stats-text">12 試合</option>
-              <option value="16" className="bg-slate-surface text-stats-text">16 試合</option>
-              <option value="20" className="bg-slate-surface text-stats-text">20 試合</option>
+              {recentSelectValue === 'custom' && (
+                <option value="custom" disabled className="bg-slate-surface text-stats-muted">
+                  {selectedGameIds.length === 0 ? '未選択' : '個別選択'}
+                </option>
+              )}
+              {RECENT_PRESETS.map((n) => (
+                <option key={n} value={String(n)} className="bg-slate-surface text-stats-text">
+                  {n} 試合
+                </option>
+              ))}
               <option value="-1" className="bg-slate-surface text-stats-text">全 {games.length} 試合</option>
             </select>
           </div>
@@ -241,7 +265,7 @@ export default function AggregatePage() {
                         onChange={() => handleToggleGame(g.game_id)}
                         className="w-4 h-4 rounded-sm accent-stats-accent cursor-pointer shrink-0"
                       />
-                      <span className="shrink-0 text-stats-muted tabular-nums text-[11px]">#{games.length - idx}</span>
+                      <span className="shrink-0 w-7 text-stats-muted tabular-nums text-[11px]">#{games.length - idx}</span>
                       <span className="shrink-0 tabular-nums text-stats-muted text-[11px]">{g.played_at.slice(5, 10).replace('-', '/')}</span>
                       <span className="text-xs font-medium text-stats-text truncate">{g.rule_name}</span>
                       {g.isInProgress && (
@@ -250,7 +274,7 @@ export default function AggregatePage() {
                         </span>
                       )}
                     </div>
-                    <div className="w-24 shrink-0 flex items-center text-[11px] justify-end">
+                    <div className="w-24 shrink-0 flex items-center text-[11px]">
                       <span className="text-stats-muted shrink-0">1位:</span>
                       <span className="font-semibold text-stats-text truncate ml-1">{topPlayer}</span>
                     </div>

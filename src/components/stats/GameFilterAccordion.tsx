@@ -75,27 +75,34 @@ export const GameFilterAccordion: React.FC<GameFilterAccordionProps> = ({
           <div className="flex flex-col gap-1 max-h-48 overflow-y-auto pr-1">
             {baseFilteredGames.map((g, idx) => {
               const isSelected = selectedGameIds.includes(g.game_id);
-              const topP = g.participants[0]?.name || '不明';
+              const topP = g.participants.find((p) => p.rank === 1)?.name || '不明';
               const gameNumber = baseFilteredGames.length - idx;
               return (
                 <label
                   key={g.game_id}
                   className="flex items-center justify-between p-1.5 rounded-sm hover:bg-slate-elevated text-xs tabular-nums cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => onToggleGameId(g.game_id)}
-                      className="w-3.5 h-3.5 rounded-sm accent-stats-accent cursor-pointer"
+                      className="w-3.5 h-3.5 rounded-sm accent-stats-accent cursor-pointer shrink-0"
                     />
-                    <span className="text-stats-text font-medium">
-                      #{gameNumber} {g.played_at ? g.played_at.slice(0, 16) : ''}
+                    <span className="shrink-0 w-7 text-stats-muted text-[11px]">
+                      #{gameNumber}
+                    </span>
+                    <span className="shrink-0 text-stats-muted text-[11px]">
+                      {g.played_at ? g.played_at.slice(2, 10).replace(/-/g, '/') : ''}
+                    </span>
+                    <span className="text-xs font-medium text-stats-text truncate">
+                      {g.rule_name}
                     </span>
                   </div>
-                  <span className="text-stats-muted text-[11px]">
-                    1位: {topP} ({g.rule_name})
-                  </span>
+                  <div className="w-24 shrink-0 flex items-center text-[11px]">
+                    <span className="text-stats-muted shrink-0">1位:</span>
+                    <span className="font-semibold text-stats-text truncate ml-1">{topP}</span>
+                  </div>
                 </label>
               );
             })}

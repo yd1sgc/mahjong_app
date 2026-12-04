@@ -1,12 +1,12 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
+import { fileURLToPath } from 'url';
 
 export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
     coverage: {
       provider: 'v8',

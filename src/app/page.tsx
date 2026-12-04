@@ -163,7 +163,7 @@ export default function HomePage() {
     }
   };
 
-  const activeGame = games.find((g) => g.status === 'in_progress');
+  const activeGames = games.filter((g) => g.status === 'in_progress');
 
   const validateSelectedPlayers = (): boolean => {
     if (!selectedGroupId) {
@@ -243,27 +243,34 @@ export default function HomePage() {
         </div>
       )}
 
-      {activeGame && (
-        <div className="p-4 rounded-md bg-slate-surface border border-stats-accent/60 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-sm border border-stats-accent/60 bg-slate-bg text-stats-accent">
-              進行中の対局
-            </span>
-            <span className="text-xs text-stats-muted tabular-nums">
-              {activeGame.played_at?.slice(5, 16).replace('T', ' ')}
-            </span>
-          </div>
-          <p className="text-sm font-semibold text-stats-text">
-            {activeGame.rule_name_snapshot}
-          </p>
-          <div className="flex gap-2 pt-1">
-            <Link
-              href={`/game?id=${activeGame.game_id}`}
-              className="flex-1 h-11 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent text-stats-accent font-semibold text-sm transition-colors flex items-center justify-center"
+      {activeGames.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          {activeGames.map((activeGame) => (
+            <div
+              key={activeGame.game_id}
+              className="p-4 rounded-md bg-slate-surface border border-stats-accent/60 flex flex-col gap-2.5"
             >
-              対局を再開する
-            </Link>
-          </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-sm border border-stats-accent/60 bg-slate-bg text-stats-accent">
+                  進行中の対局
+                </span>
+                <span className="text-xs text-stats-muted tabular-nums">
+                  {activeGame.played_at?.slice(5, 16).replace('T', ' ')}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-stats-text">
+                {activeGame.rule_name_snapshot}
+              </p>
+              <div className="flex gap-2 pt-1">
+                <Link
+                  href={`/game?id=${activeGame.game_id}`}
+                  className="flex-1 h-11 rounded-sm bg-slate-elevated hover:bg-slate-border border border-stats-accent text-stats-accent font-semibold text-sm transition-colors flex items-center justify-center"
+                >
+                  対局を再開する
+                </Link>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
