@@ -32,13 +32,13 @@
   - `src/components/`: UIプレゼンテーションコンポーネント（対局進行、各種モーダル、成績グラフ・表等）
   - `src/hooks/`: 状態管理・Supabase通信カスタムフック（`useGame`［統合ファサード］, `useGameDraft`, `useGameData`, `useGameActions`, `useHome`, `useStatsData`, `useAggregateData`, `useWakeLock`）
   - `src/lib/`: 共通ユーティリティ
-    - `src/lib/mahjong/`: 麻雀計算・純粋ドメイン層（`calc.ts`, `rules.ts`, `roundMapper.ts`, `statsCalc.ts`, `pcaCalc.ts`, `presets.ts`, `simpleGame.ts`, `ruleDescription.ts`, `validation.ts`, `skillEstimation.ts`）
+    - `src/lib/mahjong/`: 麻雀計算・純粋ドメイン層（`calc.ts`, `rules.ts`, `roundMapper.ts`, `gamePayloads.ts`, `statsCalc.ts`, `pcaCalc.ts`, `presets.ts`, `simpleGame.ts`, `ruleDescription.ts`, `validation.ts`, `skillEstimation.ts`）
     - `src/lib/adminAuth.ts`: 管理PIN認証
     - `src/lib/supabase.ts`: Supabaseクライアント初期化
     - `src/lib/supabasePagination.ts`: PostgREST 1,000行上限突破共通ヘルパ（`fetchAllRows`）
   - `src/types/`: TypeScript型定義（`mahjong.ts`, `database.ts`）
 - `public/`: 静的配信アセット（PWAアプリアイコン `icon.png`, `apple-icon.png`, セキュリティヘッダ `_headers`）
-- `tests/`: Vitest 自動単体テスト群（全17ファイル・217件 PASS）
+- `tests/`: Vitest 自動単体テスト群（全21ファイル・252件 PASS）
 - `scripts/`: 保守・運用・DBセットアップスクリプト（`setup_supabase_v2.sql`［テーブル/インデックス/RLS正本］, `update_transactions_rpc.sql`［全RPC正本］, `backup_supabase_data.mjs`［全11テーブル取得］等）
 - `docs/`: システム設計・引継・仕様書
   - `docs/AI_HANDOVER.md`: 本引継書（セッション開始時に参照）
@@ -51,17 +51,18 @@
 ## 3. Current System Status
 
 - **Webフロントエンド:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4（`@theme inline` に `neutral-750` / `neutral-850` 定義済み）, Lucide React
-- **ビルド・配信:** `next.config.ts` で `output: "export"`。Cloudflare Workers Static Assets（`wrangler.jsonc`）仕様。本番反映は `npm run build` 後に `npx wrangler deploy` にて `./out` を配信。
+- **ビルド・配信:** `next.config.ts` で `output: "export"`。Cloudflare Workers Static Assets（`wrangler.jsonc`）仕様。通常の本番反映は `main` への `git push` に連動した Cloudflare Workers Builds 自動デプロイ（`npm run build` → `npx wrangler deploy`）。手動デプロイ時も同様に `./out` を配信する。また、`src/app/layout.tsx` に本番限定で Cloudflare Web Analytics ビーコンを組み込み済み。
   - ローカルビルド注意（Windows + Node v24 + Next.js 16 Turbopack）: 既存 `.next` が残っていると PostCSS 子プロセス接続でパニックし、サンドボックス（ネット遮断）内では `next/font/google` 取得で失敗するため、`Remove-Item -Path ".next" -Recurse -Force` 実行直後にネット接続あり（通常権限）で `npm run build` を行うこと。
 - **本番環境URL:** `https://mahjong-app.yd1sgc.workers.dev`
 - **DB / BaaS:** Supabase（PostgreSQL, Realtime, ネイティブトランザクションRPC 6種［`create_game_transaction`, `commit_round_transaction`, `settle_game_transaction`, `abort_game_transaction`, `update_round_recalculate_transaction`, `undo_round_transaction`］）
   - スキーマ正本は `scripts/setup_supabase_v2.sql`、RPC正本は `scripts/update_transactions_rpc.sql` に一本化済み。
   - クローズド運用および元アプリ（`mahjong_personal`）REST同期維持のため、ログインなし＋4桁PIN記録係引き継ぎ方式を採用。
 - **CI / 運用自動化:** GitHub Actions
-  - `.github/workflows/ci.yml`: `main` への push / PR 時に `npx tsc --noEmit`・`npm test`・`npm run build` を自動検証。
+  - `.github/workflows/ci.yml`: Node 24 環境で `main` への push / PR 時に `npx next typegen`・`npx tsc --noEmit`・`npm run lint`・`npm test`・`npm run build` を自動検証。
   - `.github/workflows/supabase_keepalive.yml`: スリープ防止 cron 稼働中。
 - **品質・堅牢性（直近整備済み事項）:**
-  - Vitest 全17ファイル・217件 PASS、TypeScript 型エラー 0件、本番コード `as any` 0件。
+  - Vitest 全21ファイル・252件 PASS、ESLint エラー 0件、TypeScript 型エラー 0件、本番コード `as any` 0件。
+  - `gamePayloads.ts` 抽出による局確定/局修正ペイロード重複解消、`isRecorder` 判定統一、`parseRuleConfig` / `parseRoundsWithSeats` 安全パーサ置換済み。
   - 対局系書き込みアクションの共通排他ロック（`useGameActions` `isBusyRef`）、Realtime 切断/オンライン復帰再同期、ホーム/集計/システム管理/対局画面のエラー表示・再試行導線・共通 `error.tsx` 配備済み。
   - `fetchAllRows` 全主要テーブル適用＋決定的 `.order()` 指定、成績/合計集計の `Map` グルーピング（O(N+M)）および `useMemo` 最適化済み。
   - 局履歴復元（`roundMapper.ts` による副露・翻・符・役満維持）、`agari_yame === 'none'` 判定、チョンボ `pt_penalty` 精算、日本語グループ `display_id` 重複回避修正済み。
