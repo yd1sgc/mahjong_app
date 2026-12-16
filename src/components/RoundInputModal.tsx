@@ -30,6 +30,7 @@ interface RoundInputModalProps {
   ruleConfig: RuleConfig;
   draft: RoundInputDraft;
   updateDraft: (updater: Partial<RoundInputDraft> | ((prev: RoundInputDraft) => RoundInputDraft)) => void;
+  onClearDraft?: () => void;
   onCommit: (record: RoundRecord, han?: number, fu?: number) => Promise<boolean>;
   initialWinType: WinType;
   riichiDeclared?: string[];
@@ -45,6 +46,7 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
   ruleConfig,
   draft,
   updateDraft,
+  onClearDraft,
   onCommit,
   initialWinType,
   riichiDeclared = [],
@@ -188,22 +190,25 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
 
   // ダブロンの和了者トグル処理
   const handleToggleMultiWinner = (player: string) => {
-    const isAlready = multiWinners.some((w) => w.winner === player);
-    if (isAlready) {
-      updateDraft({
-        multiWinners: multiWinners.filter((w) => w.winner !== player),
-      });
-    } else {
-      if (multiWinners.length >= 3) return; // 最大3名
-      const isOya = player === currentDealer;
-      const defaultScore = isOya ? 1500 : 1000;
-      updateDraft({
+    updateDraft((prev) => {
+      const currentList = prev.multiWinners || [];
+      const isAlready = currentList.some((w) => w.winner === player);
+      if (isAlready) {
+        return {
+          ...prev,
+          multiWinners: currentList.filter((w) => w.winner !== player),
+        };
+      }
+      if (currentList.length >= 3) return prev; // 最大3名
+      return {
+        ...prev,
+        loser: prev.loser === player ? null : prev.loser,
         multiWinners: [
-          ...multiWinners,
-          { winner: player, score: defaultScore, han: 1, fu: 30 },
+          ...currentList,
+          { winner: player, score: 0, han: 1, fu: 30 },
         ],
-      });
-    }
+      };
+    });
   };
 
   // ダブロン時の特定和了者の打点更新
@@ -242,7 +247,10 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              onClearDraft?.();
+              onClose();
+            }}
             className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 hover:bg-neutral-750 text-neutral-300 font-bold transition-colors"
           >
             ✕
@@ -263,7 +271,13 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
                 multiWinners={multiWinNames}
                 allowMultiRon={allowMultiRon}
                 onSelectWinType={(t) => updateDraft({ winType: t })}
-                onSelectWinner={(p) => updateDraft({ winner: p })}
+                onSelectWinner={(p) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    winner: p,
+                    loser: prev.loser === p ? null : prev.loser,
+                  }))
+                }
                 onSelectLoser={(p) => updateDraft({ loser: p })}
                 onToggleMultiWinner={handleToggleMultiWinner}
                 onNext={() => setStep(1)}

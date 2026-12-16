@@ -390,14 +390,16 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
       )}
 
       {/* ─── モーダル: 役満選択 ─── */}
-      <YakumanSelectModal
-        isOpen={showYakumanModal}
-        onClose={() => setShowYakumanModal(false)}
-        winnerName={currentTargetWinner}
-        isDealer={isTargetDealer}
-        isTsumo={winType === 'tsumo'}
-        onApply={handleApplyYakuman}
-      />
+      {showYakumanModal && (
+        <YakumanSelectModal
+          isOpen={true}
+          onClose={() => setShowYakumanModal(false)}
+          winnerName={currentTargetWinner}
+          isDealer={isTargetDealer}
+          isTsumo={winType === 'tsumo'}
+          onApply={handleApplyYakuman}
+        />
+      )}
     </div>
   );
 };

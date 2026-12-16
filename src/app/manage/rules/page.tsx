@@ -20,6 +20,7 @@ import { RuleConfig } from '@/types/mahjong';
 export default function RulesManagePage() {
   const [rules, setRules] = useState<RuleTemplateRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   // 詳細確認モーダル状態
@@ -47,11 +48,19 @@ export default function RulesManagePage() {
   const loadRules = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await supabase
+      setLoadError(null);
+      const { data, error } = await supabase
         .from('rule_templates')
         .select('*')
         .order('created_at', { ascending: true });
+      if (error) {
+        setLoadError(`ルールデータの取得に失敗しました: ${error.message}`);
+        return;
+      }
       if (data) setRules(data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'ルールデータの取得に失敗しました';
+      setLoadError(msg);
     } finally {
       setLoading(false);
     }
@@ -118,6 +127,18 @@ export default function RulesManagePage() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          {loadError && (
+            <div className="p-3 rounded-md bg-rose-950/40 border border-rose-800/70 flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-stats-minus">{loadError}</span>
+              <button
+                type="button"
+                onClick={loadRules}
+                className="px-2.5 py-1 rounded-sm bg-slate-surface hover:bg-slate-elevated border border-slate-border text-xs font-medium text-stats-text shrink-0 cursor-pointer"
+              >
+                再読み込み
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-stats-muted tabular-nums">
               登録ルール一覧 ({activeRules.length}件)
@@ -196,13 +217,17 @@ export default function RulesManagePage() {
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[11px] text-stats-muted">連荘条件</span>
                       <span className="font-semibold text-stats-text">
-                        {detail.renchan_rule === 'tenpai' ? 'テンパイ連荘' : '和了連荘'}
+                        {detail.renchan_rule === 'agari' ? '和了連荘' : 'テンパイ連荘'}
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[11px] text-stats-muted">飛び終了</span>
                       <span className="font-semibold text-stats-text">
-                        {detail.tobi_end === 'under_zero' ? '0点未満で終了' : 'トビなし'}
+                        {detail.tobi_end === 'zero_or_less'
+                          ? '0点以下で終了'
+                          : detail.tobi_end === 'none'
+                          ? 'トビなし'
+                          : '0点未満で終了'}
                       </span>
                     </div>
                   </div>

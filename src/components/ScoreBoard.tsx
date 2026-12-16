@@ -181,7 +181,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
               {/* 副露ボタン (幅68px維持・文字24px超大型化・1文字固定) */}
               <button
                 type="button"
-                disabled={!canFuro && !isFuro}
+                disabled={!isRecorder || (!canFuro && !isFuro)}
                 onClick={() => onFuroClick && onFuroClick(player)}
                 className={`w-[68px] sm:w-[72px] rounded-xl font-black flex items-center justify-center transition-all touch-manipulation border ${
                   isFuro
@@ -200,7 +200,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
               {/* 立直ボタン (幅68px維持・文字24px超大型化・1文字固定) */}
               <button
                 type="button"
-                disabled={!canRiichi && !isRiichi}
+                disabled={!isRecorder || (!canRiichi && !isRiichi)}
                 onClick={() => onRiichiClick && onRiichiClick(player)}
                 className={`w-[68px] sm:w-[72px] rounded-xl font-black flex items-center justify-center transition-all touch-manipulation border ${
                   isRiichi

@@ -45,6 +45,8 @@ export const PinTransferModal: React.FC<PinTransferModalProps> = ({
       const ok = await onTransfer(pin);
       if (ok) {
         onClose();
+      } else {
+        setErrorMessage('4桁PINコードが一致しません（または引き継ぎに失敗しました）');
       }
     } catch (e: unknown) {
       const errMsg = e instanceof Error ? e.message : '引き継ぎに失敗しました';
@@ -94,8 +96,10 @@ export const PinTransferModal: React.FC<PinTransferModalProps> = ({
                 key={key}
                 type="button"
                 onClick={() => {
-                  if (key === 'C') setPin('');
-                  else if (key === '⌫') handleBackspace();
+                  if (key === 'C') {
+                    setPin('');
+                    setErrorMessage(null);
+                  } else if (key === '⌫') handleBackspace();
                   else handleDigit(key);
                 }}
                 className="h-12 rounded-xl bg-neutral-800 hover:bg-neutral-700 active:bg-neutral-600 text-white font-bold text-lg transition-colors border border-neutral-700/60 touch-manipulation flex items-center justify-center"

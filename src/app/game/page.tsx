@@ -42,6 +42,7 @@ function GameContent() {
     gameEndReason,
     draft,
     updateDraft,
+    clearDraft,
     transferRecorder,
     toggleFuro,
     declareRiichi,
@@ -374,6 +375,7 @@ function GameContent() {
         ruleConfig={ruleConfig}
         draft={draft}
         updateDraft={updateDraft}
+        onClearDraft={clearDraft}
         onCommit={handleCommitRoundWithToast}
         initialWinType={modalWinType}
         riichiDeclared={gameState?.riichiDeclared ?? []}
@@ -401,12 +403,14 @@ function GameContent() {
         />
       )}
 
-      {/* 4桁PIN引き継ぎモーダル */}
-      <PinTransferModal
-        isOpen={pinModalOpen}
-        onClose={() => setPinModalOpen(false)}
-        onTransfer={transferRecorder}
-      />
+      {/* 4桁PIN引き継ぎモーダル（開いている間のみマウントし、開くたびにリセット） */}
+      {pinModalOpen && (
+        <PinTransferModal
+          isOpen={true}
+          onClose={() => setPinModalOpen(false)}
+          onTransfer={transferRecorder}
+        />
+      )}
 
       {/* 対局終了・精算確認モーダル */}
       {settleModalOpen && (() => {

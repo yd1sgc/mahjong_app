@@ -377,6 +377,20 @@ export function useHome() {
     [getEffectiveGroupId, members, rules, selectedGroupId, selectedMembers, selectedRuleId]
   );
 
+  const persistSimpleGameWithResolvedGroup = useCallback(
+    async (payload: SimpleGamePayload): Promise<void> => {
+      const effectiveGroupId = await getEffectiveGroupId();
+      await persistSimpleGame({
+        ...payload,
+        game: {
+          ...payload.game,
+          group_id: effectiveGroupId,
+        },
+      });
+    },
+    [getEffectiveGroupId]
+  );
+
   const isReadyToCreate = Boolean(
     selectedGroupId &&
       selectedRuleId &&
@@ -385,7 +399,7 @@ export function useHome() {
 
   const simpleGameGroupId =
     selectedGroupId === 'free'
-      ? groups.find((g) => g.display_id === 'free')?.group_id || groups[0]?.group_id
+      ? groups.find((g) => g.display_id === 'free' || g.group_name === 'フリー対局')?.group_id || ''
       : selectedGroupId;
 
   return {
@@ -410,6 +424,6 @@ export function useHome() {
     loadData,
     saveCurrentSetup,
     createGame,
-    persistSimpleGame,
+    persistSimpleGame: persistSimpleGameWithResolvedGroup,
   };
 }

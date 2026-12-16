@@ -579,22 +579,24 @@ export default function HomePage() {
         </div>
       )}
 
-      <SimpleGameInputModal
-        isOpen={showSimpleModal}
-        onClose={() => setShowSimpleModal(false)}
-        groupId={simpleGameGroupId}
-        ruleName={rules.find((r) => r.rule_id === selectedRuleId)?.name || '標準ルール'}
-        ruleConfig={((rules.find((r) => r.rule_id === selectedRuleId)?.config_json as unknown as RuleConfig) || {}) as RuleConfig}
-        players={selectedMembers.map((mId, idx) => {
-          const mem = members.find((m) => m.member_id === mId);
-          return {
-            seat: idx + 1,
-            memberId: mId,
-            playerName: mem?.member_name || `P${idx + 1}`,
-          };
-        })}
-        onPersist={persistSimpleGame}
-      />
+      {showSimpleModal && (
+        <SimpleGameInputModal
+          isOpen={true}
+          onClose={() => setShowSimpleModal(false)}
+          groupId={simpleGameGroupId}
+          ruleName={rules.find((r) => r.rule_id === selectedRuleId)?.name || '標準ルール'}
+          ruleConfig={((rules.find((r) => r.rule_id === selectedRuleId)?.config_json as unknown as RuleConfig) || {}) as RuleConfig}
+          players={selectedMembers.map((mId, idx) => {
+            const mem = members.find((m) => m.member_id === mId);
+            return {
+              seat: idx + 1,
+              memberId: mId,
+              playerName: mem?.member_name || `P${idx + 1}`,
+            };
+          })}
+          onPersist={persistSimpleGame}
+        />
+      )}
 
       {detailModalRule && (
         <RuleDetailModal

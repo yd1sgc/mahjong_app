@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { RuleConfig } from '@/types/mahjong';
-import { calculateGameSettlement } from '@/lib/mahjong/rules';
+import { calculateGameSettlement, getInitScore } from '@/lib/mahjong/rules';
 import {
   buildSimpleGamePayload,
   SimpleGamePayload,
@@ -36,13 +36,16 @@ export function SimpleGameInputModal({
   players,
   onPersist,
 }: SimpleGameInputModalProps) {
-  // 各プレイヤーの持ち点（初期値25,000点）
-  const [scores, setScores] = useState<Record<number, number>>({
-    1: 25000,
-    2: 25000,
-    3: 25000,
-    4: 25000,
-  });
+  const initScore = getInitScore(ruleConfig);
+  const expectedTotal = initScore * 4;
+
+  // 各プレイヤーの持ち点入力（文字列で保持し、- 記号の直打ちを許容）
+  const [scoreInputs, setScoreInputs] = useState<Record<number, string>>(() => ({
+    1: String(initScore),
+    2: String(initScore),
+    3: String(initScore),
+    4: String(initScore),
+  }));
 
   // 対局日時（デフォルト: 現在日時 YYYY-MM-DDTHH:mm）
   const [playedAt, setPlayedAt] = useState<string>(() => {
@@ -58,13 +61,32 @@ export function SimpleGameInputModal({
     settlements: Array<{ seat: number; player: string; rank: number; score: number; point: number }>;
   } | null>(null);
 
+  const parsedScores = useMemo(() => {
+    const map: Record<number, number | null> = {};
+    for (const p of players) {
+      const trimmed = (scoreInputs[p.seat] ?? '').trim();
+      if (/^-?\d+$/.test(trimmed)) {
+        const num = Number(trimmed);
+        map[p.seat] = Number.isSafeInteger(num) ? num : null;
+      } else {
+        map[p.seat] = null;
+      }
+    }
+    return map;
+  }, [players, scoreInputs]);
+
+  const allValidNumbers = useMemo(
+    () => players.length === 4 && players.every((p) => parsedScores[p.seat] !== null),
+    [players, parsedScores]
+  );
+
   // 合計点計算
   const totalScore = useMemo(() => {
-    return (scores[1] || 0) + (scores[2] || 0) + (scores[3] || 0) + (scores[4] || 0);
-  }, [scores]);
+    return players.reduce((sum, p) => sum + (parsedScores[p.seat] ?? 0), 0);
+  }, [players, parsedScores]);
 
-  const isValidTotal = totalScore === 100000;
-  const remainder = 100000 - totalScore;
+  const isValidTotal = allValidNumbers && totalScore === expectedTotal;
+  const remainder = expectedTotal - totalScore;
 
   // リアルタイム精算プレビュー
   const settlementPreview = useMemo(() => {
@@ -72,40 +94,41 @@ export function SimpleGameInputModal({
     const playerNames = players.map((p) => p.playerName);
     const scoreMap: Record<string, number> = {};
     players.forEach((p) => {
-      scoreMap[p.playerName] = scores[p.seat] ?? 25000;
+      scoreMap[p.playerName] = parsedScores[p.seat] ?? initScore;
     });
 
     return calculateGameSettlement(playerNames, scoreMap, ruleConfig, 0);
-  }, [isValidTotal, players, scores, ruleConfig]);
+  }, [isValidTotal, players, parsedScores, initScore, ruleConfig]);
 
   if (!isOpen) return null;
 
   // スコア調整ハンドラ
   const updateScore = (seat: number, delta: number) => {
-    setScores((prev) => ({
+    const current = parsedScores[seat] ?? 0;
+    setScoreInputs((prev) => ({
       ...prev,
-      [seat]: (prev[seat] || 0) + delta,
-    }));
-  };
-
-  const setScoreDirect = (seat: number, val: number) => {
-    setScores((prev) => ({
-      ...prev,
-      [seat]: Number.isFinite(val) ? val : 0,
+      [seat]: String(current + delta),
     }));
   };
 
   // 保存処理
   const handleSave = async () => {
+    if (saving) return;
     if (!isValidTotal) {
-      alert('4人の合計点数が100,000点になるよう調整してください。');
+      alert(`4人の合計点数が${expectedTotal.toLocaleString()}点になるよう調整してください。`);
+      return;
+    }
+
+    const parsedDate = new Date(playedAt);
+    if (!playedAt || Number.isNaN(parsedDate.getTime())) {
+      alert('対局日時を正しく入力してください。');
       return;
     }
 
     try {
       setSaving(true);
       const gameId = crypto.randomUUID();
-      const isoPlayedAt = new Date(playedAt).toISOString();
+      const isoPlayedAt = parsedDate.toISOString();
 
       const payload = buildSimpleGamePayload({
         gameId,
@@ -117,7 +140,7 @@ export function SimpleGameInputModal({
           seat: p.seat,
           memberId: p.memberId,
           playerName: p.playerName,
-          score: scores[p.seat] ?? 25000,
+          score: parsedScores[p.seat] ?? initScore,
           wasGroupMember: 1,
         })),
       });
@@ -164,8 +187,9 @@ export function SimpleGameInputModal({
           {!savedResult && (
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer disabled:opacity-40"
             >
               ✕
             </button>
@@ -267,7 +291,9 @@ export function SimpleGameInputModal({
               </div>
               <div>
                 {isValidTotal ? (
-                  <span>適正 (100,000点)</span>
+                  <span>適正 ({expectedTotal.toLocaleString()}点)</span>
+                ) : !allValidNumbers ? (
+                  <span>有効な整数を入力してください</span>
                 ) : remainder > 0 ? (
                   <span>残り: +{remainder.toLocaleString()}点</span>
                 ) : (
@@ -279,7 +305,7 @@ export function SimpleGameInputModal({
             <div className="flex flex-col gap-2">
               {players.map((p) => {
                 const preview = settlementPreview?.find((s) => s.seat === p.seat);
-                const currentScore = scores[p.seat] ?? 25000;
+                const currentInput = scoreInputs[p.seat] ?? '';
 
                 return (
                   <div
@@ -315,10 +341,12 @@ export function SimpleGameInputModal({
 
                     <div className="flex items-center gap-2">
                       <input
-                        type="number"
-                        step={100}
-                        value={currentScore}
-                        onChange={(e) => setScoreDirect(p.seat, parseInt(e.target.value, 10) || 0)}
+                        type="text"
+                        inputMode="text"
+                        value={currentInput}
+                        onChange={(e) =>
+                          setScoreInputs((prev) => ({ ...prev, [p.seat]: e.target.value }))
+                        }
                         className="w-28 sm:w-32 h-9 bg-slate-surface border border-slate-border rounded-sm px-2 text-right text-sm font-mono tabular-nums font-semibold text-stats-text focus:outline-none focus:border-stats-accent"
                       />
                       <div className="flex-1 flex gap-1 items-center justify-end">
@@ -360,8 +388,9 @@ export function SimpleGameInputModal({
             <div className="flex gap-2 pt-2 border-t border-slate-border">
               <button
                 type="button"
+                disabled={saving}
                 onClick={onClose}
-                className="flex-1 h-10 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer"
+                className="flex-1 h-10 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer disabled:opacity-40"
               >
                 キャンセル
               </button>

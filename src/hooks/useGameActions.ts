@@ -111,19 +111,25 @@ export function useGameActions({
         // 引き継ぎ成功時に新しい4桁PINを自動生成（前任者の旧PINを無効化）
         const newPin = Math.floor(1000 + Math.random() * 9000).toString();
 
-        // DB上の対局PINを新PINへ更新
-        const { error: updateErr } = await supabase
+        // DB上の対局PINを新PINへ楽観ロック付きで更新（同時引き継ぎ競合の防止）
+        const { data: updatedRows, error: updateErr } = await supabase
           .from('games')
           .update({ passcode: newPin })
-          .eq('game_id', gameId);
+          .eq('game_id', gameId)
+          .eq('passcode', pin)
+          .select('game_id');
 
         if (updateErr) {
           throw new Error(`PINの更新に失敗しました: ${updateErr.message}`);
         }
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error('4桁PINコードが変更されたか一致しません（最新PINを確認してください）');
+        }
 
-        // 新端末のローカルストレージに新PINを保存し、自身を記録係に設定
+        // 新端末のローカルストレージに新PINを保存し、自身を記録係に設定して最新状態を同期
         saveRecorderToken(newPin);
         setIsRecorder(true);
+        await fetchGameData();
 
         return true;
       } catch (e: unknown) {
@@ -134,13 +140,13 @@ export function useGameActions({
         isBusyRef.current = false;
       }
     },
-    [game, gameId, saveRecorderToken, setIsRecorder, setError]
+    [game, gameId, saveRecorderToken, setIsRecorder, fetchGameData, setError]
   );
 
   // 2. 副露（ポン・チー・カン）トグル
   const toggleFuro = useCallback(
     (player: string) => {
-      if (!isRecorder) return;
+      if (!isRecorder || game?.status === 'completed') return;
       // 立直済みのプレイヤーは副露不可
       if (riichiDeclared.includes(player)) return;
 
@@ -156,13 +162,13 @@ export function useGameActions({
         pushAction({ type: 'declare_furo', player });
       }
     },
-    [isRecorder, riichiDeclared, furoDeclared, setFuro, removeAction, pushAction]
+    [game, isRecorder, riichiDeclared, furoDeclared, setFuro, removeAction, pushAction]
   );
 
   // 3. リーチ宣言
   const declareRiichi = useCallback(
     (player: string) => {
-      if (!gameState || !isRecorder) return;
+      if (!gameState || !isRecorder || game?.status === 'completed') return;
 
       const isAlready = riichiDeclared.includes(player);
       const isFuro = furoDeclared.includes(player);
@@ -184,13 +190,15 @@ export function useGameActions({
         pushAction({ type: 'declare_riichi', player });
       }
     },
-    [gameState, isRecorder, ruleConfig, furoDeclared, riichiDeclared, setRiichi, removeAction, pushAction]
+    [game, gameState, isRecorder, ruleConfig, furoDeclared, riichiDeclared, setRiichi, removeAction, pushAction]
   );
 
   // 4. 局結果の確定（コミット）
   const commitRound = useCallback(
     async (newRound: RoundRecord, han?: number, fu?: number): Promise<boolean> => {
-      if (!baseState || !game || !isRecorder || isBusyRef.current) return false;
+      if (!baseState || !game || game.status === 'completed' || !isRecorder || isBusyRef.current) {
+        return false;
+      }
 
       try {
         isBusyRef.current = true;
@@ -285,7 +293,7 @@ export function useGameActions({
 
   // 5. 操作単位の巻き戻し（Undo）: 局内操作スタック優先 ＋ 前局確定取消（確認ダイアログ付き）
   const undoLastAction = useCallback(async (): Promise<UndoResult> => {
-    if (!gameState || !isRecorder || isBusyRef.current) return null;
+    if (!gameState || !isRecorder || game?.status === 'completed' || isBusyRef.current) return null;
 
     try {
       isBusyRef.current = true;
@@ -353,6 +361,7 @@ export function useGameActions({
       setLoading(false);
     }
   }, [
+    game,
     gameState,
     isRecorder,
     actionHistory,
@@ -371,7 +380,9 @@ export function useGameActions({
 
   // 6. 対局の確定・精算終了（未確定の局中リーチを除外した確定済み baseState 基準）
   const finishGame = useCallback(async (): Promise<boolean> => {
-    if (!baseState || !game || !isRecorder || isBusyRef.current) return false;
+    if (!baseState || !game || game.status === 'completed' || !isRecorder || isBusyRef.current) {
+      return false;
+    }
 
     try {
       isBusyRef.current = true;
@@ -475,7 +486,9 @@ export function useGameActions({
   // 8. 過去局の修正およびインプレース再計算・更新（一括再計算・アトミックRPC更新）
   const updateRoundAndRecalculate = useCallback(
     async (targetRoundIndex: number, updatedRoundData: RoundRecord): Promise<boolean> => {
-      if (!gameState || !game || !isRecorder || isBusyRef.current) return false;
+      if (!gameState || !game || game.status === 'completed' || !isRecorder || isBusyRef.current) {
+        return false;
+      }
       if (
         targetRoundIndex < 0 ||
         targetRoundIndex >= gameState.roundHistory.length
