@@ -62,17 +62,13 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const isRyukyokuType = initialWinType === 'ryukyoku' || initialWinType === 'mid_ryukyoku';
       updateDraft({
         winType: initialWinType,
         multiWinners: [],
-        tenpai: isRyukyokuType
-          ? Array.from(new Set([...(draft.tenpai || []), ...riichiDeclared]))
-          : (draft.tenpai || []),
       });
       setStep(0);
     }
-  }, [isOpen, initialWinType, updateDraft, riichiDeclared]);
+  }, [isOpen, initialWinType, updateDraft]);
 
   if (!isOpen) return null;
 
@@ -143,14 +139,14 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
         })),
       };
     } else {
-      // chombo
+      // chombo（ノーカウントのため当該局の立直棒は返還）
       record = {
         kyoku_name: roundName,
         winner: chomboPlayer,
         loser: null,
         win_type: 'chombo',
         score: 0,
-        riichi: [...riichiDeclared],
+        riichi: [],
       };
     }
 

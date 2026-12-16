@@ -47,8 +47,8 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
   const [showHighOrCustomModal, setShowHighOrCustomModal] = useState(false);
   // 役満選択モーダル
   const [showYakumanModal, setShowYakumanModal] = useState(false);
-  const [customHan, setCustomHan] = useState(1);
-  const [customFu, setCustomFu] = useState(30);
+  const [customHan, setCustomHan] = useState(4);
+  const [customFu, setCustomFu] = useState(25);
 
   const isMulti = winType === 'multi_ron';
   const currentTargetWinner = isMulti

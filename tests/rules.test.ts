@@ -6,6 +6,7 @@ import {
   calculateGameSettlement,
   getClosestWinner,
   canDeclareRiichi,
+  getInitScore,
 } from '../src/lib/mahjong/rules';
 import { generateRuleDescription } from '../src/lib/mahjong/ruleDescription';
 import { RoundRecord, RuleConfig } from '../src/types/mahjong';
@@ -1149,6 +1150,70 @@ describe('Layer 4: 麻雀ドメイン境界値・エッジケース網羅検証'
       // 全員合計が完全ゼロサム（0.0pt）になること
       const totalPt = settlement.reduce((acc, s) => acc + s.point, 0);
       expect(Math.round(totalPt * 10) / 10).toBe(0);
+    });
+
+    it('チョンボ局に立直宣言者が含まれても当該局の立直棒は返還され、前局の供託棒のみ維持される', () => {
+      const rule: RuleConfig = {
+        basic: { init_score: 25000, return_score: 30000 },
+        detail: {
+          noten_bappu_pt: 3000,
+          mangan_base_pt: 8000,
+          chombo_rule: 'mangan_pay',
+          renchan_rule: 'tenpai',
+          honba_pt: 300,
+          riichi_pt: 1000,
+        },
+      };
+
+      const history: RoundRecord[] = [
+        // 東1局: P4が立直して全員ノーテン流局（供託1本持ち越し）
+        {
+          kyoku_name: '東1局',
+          winner: null,
+          loser: null,
+          win_type: 'ryukyoku',
+          score: 0,
+          riichi: ['P4'],
+          tenpai: ['P4'],
+        },
+        // 東2局(親P2)1本場: P3とP4が立直宣言後にP3がチョンボ
+        {
+          kyoku_name: '東2局',
+          winner: 'P3',
+          loser: null,
+          win_type: 'chombo',
+          score: 0,
+          riichi: ['P3', 'P4'],
+        },
+      ];
+
+      const state = recalculateState(players, 25000, rule, history);
+      // 東1局終了時点: P1=24000, P2=24000, P3=24000, P4=27000, 供託1本(1000)
+      // 東2局(親P2)チョンボ: 立直棒は返還され、P3がP2に4000点・P1/P4に各2000点支払い
+      expect(state.scores['P1']).toBe(26000);
+      expect(state.scores['P2']).toBe(28000);
+      expect(state.scores['P3']).toBe(16000);
+      expect(state.scores['P4']).toBe(29000);
+      expect(state.riichiStick).toBe(1); // 前局からの1本のみ維持（当該局2本は返還）
+      expect(state.roundIdx).toBe(1); // 東2局据え置き
+      expect(state.honba).toBe(1); // 1本場据え置き
+
+      // computeAllRoundsDetails の各座席収支恒等式が成立すること
+      const details = computeAllRoundsDetails(players, 25000, rule, history);
+      const chomboDetail = details[1];
+      for (const sd of chomboDetail.seatDetails) {
+        expect(
+          sd.basePoint + sd.honbaPoint + sd.kyotakuPoint + sd.penaltyPoint
+        ).toBe(sd.scoreDelta);
+        expect(sd.kyotakuPoint).toBe(0);
+      }
+    });
+
+    it('getInitScore: basic.init_score / ルート直下 init_score / デフォルト25000 を正しく返す', () => {
+      expect(getInitScore({ basic: { init_score: 30000 } })).toBe(30000);
+      expect(getInitScore({ init_score: 27000 })).toBe(27000);
+      expect(getInitScore({})).toBe(25000);
+      expect(getInitScore(null)).toBe(25000);
     });
   });
 });

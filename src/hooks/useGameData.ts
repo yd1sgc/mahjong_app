@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { recalculateState } from '@/lib/mahjong/rules';
+import { getInitScore, recalculateState } from '@/lib/mahjong/rules';
 import { mapDbRoundsToRecords, mapDbRoundsToRoundData } from '@/lib/mahjong/roundMapper';
 import type { RoundData } from '@/lib/mahjong/statsCalc';
 import {
@@ -155,7 +155,7 @@ export function useGameData(
             // ドメイン層による現在状態の再計算
             const computed = recalculateState(
               playerList,
-              parsedRule.basic?.init_score ?? 25000,
+              getInitScore(parsedRule),
               parsedRule,
               history
             );

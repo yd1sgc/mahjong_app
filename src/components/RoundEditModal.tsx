@@ -12,7 +12,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { RoundRecord, RuleConfig, WinType } from '@/types/mahjong';
-import { computeAllRoundsDetails, getRoundName } from '@/lib/mahjong/rules';
+import { computeAllRoundsDetails, getInitScore, getRoundName } from '@/lib/mahjong/rules';
 
 interface RoundEditModalProps {
   isOpen: boolean;
@@ -100,7 +100,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
   // 修正前の最新持ち点（モーダル表示中に不変・1回のみ計算）
   const originalLastScores = useMemo(() => {
     if (!isOpen || roundHistory.length === 0) return {};
-    const initScore = ruleConfig.basic?.init_score ?? 25000;
+    const initScore = getInitScore(ruleConfig);
     const details = computeAllRoundsDetails(players, initScore, ruleConfig, roundHistory);
     return details.length > 0
       ? details[details.length - 1].scoresAfter
@@ -154,7 +154,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
   // 純粋ドメイン層による再計算プレビュー（最新局終了時の持ち点差分）
   const preview = useMemo(() => {
     if (!isOpen || roundHistory.length === 0) return null;
-    const initScore = ruleConfig.basic?.init_score ?? 25000;
+    const initScore = getInitScore(ruleConfig);
 
     // 修正反映後の仮履歴
     const tempHistory = [...roundHistory];

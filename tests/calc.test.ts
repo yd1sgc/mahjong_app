@@ -216,6 +216,34 @@ describe('Score Presets (点数プリセット定義の整合性)', () => {
     const oyaTsumo1 = presets.OYA_TSUMO_PRESETS_3X4[0];
     expect(oyaTsumo1.pointsLabel).toBe('500オール');
     expect(oyaTsumo1.hanFuLabel).toBe('1翻30符');
+
+    // 親ツモ 2翻50符が 1600オール (pts: 4800) であることの検証
+    const oyaTsumo2Han50Fu = presets.OYA_TSUMO_PRESETS_3X4.find(
+      (p) => p.han === 2 && p.fu === 50
+    );
+    expect(oyaTsumo2Han50Fu?.pointsLabel).toBe('1600オール');
+    expect(oyaTsumo2Han50Fu?.pts).toBe(4800);
+  });
+
+  it('全プリセットの pts が calculateScore(han, fu, isDealer, isTsumo).total と完全一致する', async () => {
+    const presets = await import('../src/lib/mahjong/presets');
+    const groups = [
+      { items: presets.KO_RON_PRESETS_3X4, isDealer: false, isTsumo: false },
+      { items: presets.OYA_RON_PRESETS_3X4, isDealer: true, isTsumo: false },
+      { items: presets.KO_TSUMO_PRESETS_3X4, isDealer: false, isTsumo: true },
+      { items: presets.OYA_TSUMO_PRESETS_3X4, isDealer: true, isTsumo: true },
+      { items: presets.HIGH_SCORE_PRESETS.ko_ron, isDealer: false, isTsumo: false },
+      { items: presets.HIGH_SCORE_PRESETS.oya_ron, isDealer: true, isTsumo: false },
+      { items: presets.HIGH_SCORE_PRESETS.ko_tsumo, isDealer: false, isTsumo: true },
+      { items: presets.HIGH_SCORE_PRESETS.oya_tsumo, isDealer: true, isTsumo: true },
+    ];
+
+    for (const g of groups) {
+      for (const item of g.items) {
+        const computed = calculateScore(item.han, item.fu, g.isDealer, g.isTsumo);
+        expect(item.pts).toBe(computed.total);
+      }
+    }
   });
 
   describe('高翻数および特殊計算のエッジケース検証', () => {

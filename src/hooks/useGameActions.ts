@@ -10,6 +10,7 @@ import {
   calculateGameSettlement,
   computeAllRoundsDetails,
   computeRoundSeatDetails,
+  getInitScore,
   recalculateState,
   canDeclareRiichi,
 } from '@/lib/mahjong/rules';
@@ -201,7 +202,7 @@ export function useGameActions({
         const tempHistory = [...baseState.roundHistory, newRound];
         const nextSnapshot = recalculateState(
           players,
-          ruleConfig.basic?.init_score ?? 25000,
+          getInitScore(ruleConfig),
           ruleConfig,
           tempHistory
         );
@@ -498,7 +499,7 @@ export function useGameActions({
         };
 
         // 2. 純粋関数 computeAllRoundsDetails で第0局から全再計算
-        const initScore = ruleConfig.basic?.init_score ?? 25000;
+        const initScore = getInitScore(ruleConfig);
         const allDetails = computeAllRoundsDetails(
           players,
           initScore,

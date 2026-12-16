@@ -19,6 +19,7 @@ import { Toast } from '@/components/Toast';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
 import { GameDetailModal } from '@/components/stats/GameDetailModal';
 import { GameData } from '@/lib/mahjong/statsCalc';
+import { getInitScore } from '@/lib/mahjong/rules';
 import { WinType } from '@/types/mahjong';
 
 function GameContent() {
@@ -409,7 +410,7 @@ function GameContent() {
       {settleModalOpen && (() => {
         const totalScore = settlement?.reduce((acc, r) => acc + r.finalScore, 0) ?? 0;
         const totalPt = settlement?.reduce((acc, r) => acc + r.point, 0) ?? 0;
-        const initScore = Number(ruleConfig?.basic?.init_score ?? ruleConfig?.init_score ?? 25000);
+        const initScore = getInitScore(ruleConfig);
         const expectedTotalScore = initScore * (players.length || 4);
         const isScoreMismatch = totalScore !== expectedTotalScore;
         const expectedTotalPt = -(settlement?.reduce((acc, r) => acc + (r.chomboPenalty ?? 0), 0) ?? 0);

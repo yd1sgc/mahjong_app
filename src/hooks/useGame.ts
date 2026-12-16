@@ -14,6 +14,7 @@ import { useGameData } from './useGameData';
 import { useGameActions } from './useGameActions';
 import {
   checkGameEnd,
+  getInitScore,
   recalculateState,
   calculateGameSettlement,
 } from '@/lib/mahjong/rules';
@@ -73,7 +74,7 @@ export function useGame(gameId: string) {
     }
     const computed = recalculateState(
       players,
-      ruleConfig.basic?.init_score ?? 25000,
+      getInitScore(ruleConfig),
       ruleConfig,
       baseState.roundHistory,
       riichiDeclared

@@ -64,7 +64,7 @@ export const OYA_TSUMO_PRESETS_3X4: ScorePresetItem[] = [
   { label: '800オール (1翻50符)', pointsLabel: '800オール', hanFuLabel: '1翻50符', pts: 2400, han: 1, fu: 50 },
   { label: '1000オール (2翻30符)', pointsLabel: '1000オール', hanFuLabel: '2翻30符', pts: 3000, han: 2, fu: 30 },
   { label: '1300オール (2翻40符)', pointsLabel: '1300オール', hanFuLabel: '2翻40符', pts: 3900, han: 2, fu: 40 },
-  { label: '1500オール (2翻50符)', pointsLabel: '1500オール', hanFuLabel: '2翻50符', pts: 4500, han: 2, fu: 50 },
+  { label: '1600オール (2翻50符)', pointsLabel: '1600オール', hanFuLabel: '2翻50符', pts: 4800, han: 2, fu: 50 },
   { label: '2000オール (3翻30符)', pointsLabel: '2000オール', hanFuLabel: '3翻30符', pts: 6000, han: 3, fu: 30 },
   { label: '2600オール (3翻40符)', pointsLabel: '2600オール', hanFuLabel: '3翻40符', pts: 7800, han: 3, fu: 40 },
   { label: '3900オール (4翻30符)', pointsLabel: '3900オール', hanFuLabel: '4翻30符', pts: 11700, han: 4, fu: 30 },

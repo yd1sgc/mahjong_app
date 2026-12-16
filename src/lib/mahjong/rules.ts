@@ -13,6 +13,17 @@ import {
 import { roundUp100, calcPoint, roundTo1Decimal } from './calc';
 
 /**
+ * ルール設定から配給原点（init_score）を取得する共通純粋関数
+ * basic.init_score とルート直下 init_score（旧形式）の双方に対応し、未指定時は 25000 を返す
+ */
+export function getInitScore(ruleConfig?: RuleConfig | null): number {
+  const raw = ruleConfig?.basic?.init_score ?? ruleConfig?.init_score;
+  if (raw === undefined || raw === null) return 25000;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : 25000;
+}
+
+/**
  * 局インデックスから現在の親プレイヤーを取得
  * @param players プレイヤー名の配列（起家から順に座順4名）
  * @param roundIdx 局インデックス（0: 東1局, 1: 東2局 ...）
@@ -101,8 +112,9 @@ function applyRoundStep({
 
   let nextRiichiStick = riichiStick;
 
-  // 当該局のリーチ宣言棒の供託処理
-  const roundRiichi = round.riichi || [];
+  const winType = round.win_type;
+  // 当該局のリーチ宣言棒の供託処理（チョンボ時はノーカウントのため当該局の立直棒は返還）
+  const roundRiichi = winType === 'chombo' ? [] : (round.riichi || []);
   for (const p of roundRiichi) {
     if (p in nextScores) {
       nextScores[p] -= riichiPt;
@@ -111,7 +123,6 @@ function applyRoundStep({
   }
 
   let dealerContinues = false;
-  const winType = round.win_type;
   const winner = round.winner || '';
   const loser = round.loser || '';
   const score = round.score || 0;
@@ -829,7 +840,7 @@ export function computeRoundSeatDetails({
   const winner = round.winner || '';
   const loser = round.loser || '';
   const score = round.score || 0;
-  const roundRiichi = round.riichi || [];
+  const roundRiichi = winType === 'chombo' ? [] : (round.riichi || []);
   const multiWins = round.multi_wins || [];
   const winNames = multiWins.map((w) => w.winner);
   const closestWinner =

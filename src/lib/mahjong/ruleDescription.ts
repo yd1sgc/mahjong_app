@@ -133,7 +133,7 @@ export function generateRuleDescription(config?: RuleConfig | null): RuleDescrip
     `パオ (責任払い)：${(detail as Record<string, unknown>).pao !== false ? 'あり (ツモ全額/ロン折半)' : 'なし'}`,
     `役満複合・数え役満：${(detail as Record<string, unknown>).yakuman_multiple !== false ? 'あり' : 'なし'}`,
     `国士無双暗カンアガリ：${(detail as Record<string, unknown>).kokushi_ankan_win !== false ? 'あり' : 'なし'}`,
-    `チョンボ扱い：${chomboStr}`,
+    `チョンボ扱い：${chomboStr}（当該局の立直棒は返還）`,
   ];
   if (detail.nagashi_mangan) {
     tokushu.push('流し満貫：あり');
