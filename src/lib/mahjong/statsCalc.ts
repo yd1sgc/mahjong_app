@@ -5,6 +5,8 @@
  */
 
 import { RuleConfig } from '@/types/mahjong';
+import { DEFAULT_RETURN_SCORE, DEFAULT_UMA } from './calc';
+import { getInitScore } from './rules';
 
 export interface GameParticipantItem {
   seat: number;
@@ -141,8 +143,15 @@ export function calculateGameStats(
   }>();
 
   for (const g of effectiveGames) {
-    const oka = 20.0;
-    const umaMap: { [rank: number]: number } = { 1: 50, 2: 10, 3: -10, 4: -30 };
+    const initScore = getInitScore(g.rule_config);
+    const basic = g.rule_config?.basic || g.rule_config;
+    const returnScore =
+      typeof basic?.return_score === 'number' && Number.isFinite(basic.return_score)
+        ? basic.return_score
+        : DEFAULT_RETURN_SCORE;
+    const umaList =
+      Array.isArray(basic?.uma) && basic.uma.length === 4 ? basic.uma : DEFAULT_UMA;
+    const oka = ((returnScore - initScore) * 4) / 1000;
 
     for (const p of g.participants) {
       if (!map.has(p.name)) {
@@ -159,11 +168,11 @@ export function calculateGameStats(
       item.games += 1;
       item.totalPt += p.point;
 
-      // オカなし計算
-      const basePt = (p.final_score - 25000) / 1000;
-      const uma = umaMap[p.rank] || 0;
+      // オカなし計算（対局ごとの原点・ウマ・オカを反映）
+      const basePt = (p.final_score - initScore) / 1000;
+      const uma = p.rank >= 1 && p.rank <= 4 ? (umaList[p.rank - 1] ?? 0) : 0;
       const okaDeduct = p.rank === 1 ? oka : 0;
-      item.okaNashiPt += (basePt + uma - okaDeduct);
+      item.okaNashiPt += basePt + uma - okaDeduct;
 
       if (p.rank >= 1 && p.rank <= 4) {
         item.ranks[p.rank - 1] += 1;
@@ -249,6 +258,10 @@ export function calculateRoundStats(
     koHouju: number;
   }>();
 
+  const gameById = new Map<string, GameData>(
+    effectiveGames.map((g) => [g.game_id, g])
+  );
+
   const gPlayerNames = new Map<string, Map<string, string>>();
   for (const g of effectiveGames) {
     const pmap = new Map<string, string>();
@@ -307,6 +320,10 @@ export function calculateRoundStats(
     if (!pmap) continue;
     if (r.result_type === 'chombo') continue;
 
+    const game = gameById.get(r.game_id);
+    const renchanRule = game?.rule_config?.detail?.renchan_rule ?? 'tenpai';
+    const bappuTotal = game?.rule_config?.detail?.noten_bappu_pt ?? 3000;
+
     const isRyukyoku = r.result_type === 'ryukyoku';
     const isTsumo = r.result_type === 'tsumo';
     const winners = r.seats.filter((s) => s.is_winner === 1);
@@ -333,7 +350,10 @@ export function calculateRoundStats(
       if (isDealer) {
         item.oyaKyoku += 1;
         item.oyaScoreDeltaSum += (s.score_delta || 0);
-        if (s.is_winner === 1 || (isRyukyoku && s.is_tenpai === 1)) {
+        const isRyukyokuRenchan =
+          isRyukyoku &&
+          ((renchanRule === 'tenpai' && s.is_tenpai === 1) || renchanRule === 'noten');
+        if (s.is_winner === 1 || isRyukyokuRenchan) {
           item.oyaRenchan += 1;
         }
       } else {
@@ -401,13 +421,11 @@ export function calculateRoundStats(
         item.ryukyoku += 1;
         if (s.is_tenpai === 1) {
           item.tenpai += 1;
-          if (tenpaiCount === 1) item.notenBappu += 3000;
-          else if (tenpaiCount === 2) item.notenBappu += 1500;
-          else if (tenpaiCount === 3) item.notenBappu += 1000;
-        } else {
-          if (tenpaiCount === 1) item.notenBappu -= 1000;
-          else if (tenpaiCount === 2) item.notenBappu -= 1500;
-          else if (tenpaiCount === 3) item.notenBappu -= 3000;
+          if (tenpaiCount > 0 && tenpaiCount < 4) {
+            item.notenBappu += Math.floor(bappuTotal / tenpaiCount);
+          }
+        } else if (tenpaiCount > 0 && tenpaiCount < 4) {
+          item.notenBappu -= Math.floor(bappuTotal / (4 - tenpaiCount));
         }
       }
 

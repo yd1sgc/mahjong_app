@@ -215,7 +215,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
       sortedParticipants.forEach((p) => {
         const seat = r.seats.find((s) => s.member_id === p.member_id);
         const delta = seat ? seat.score_delta : 0;
-        const prev = currentScores.get(p.member_id) || initialPoints;
+        const prev = currentScores.get(p.member_id) ?? initialPoints;
         const next = prev + delta;
         currentScores.set(p.member_id, next);
         stepScores[p.member_id] = next;
@@ -347,13 +347,87 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
               <table className="w-full text-left text-xs border-collapse">
                 <tbody className="divide-y divide-slate-border-subtle">
                   {sortedRounds.map((r, idx) => {
-                    const winnerSeat = r.seats.find((s) => Number(s.is_winner) === 1);
+                    const winnerSeats = r.seats.filter((s) => Number(s.is_winner) === 1);
                     const loserSeat = r.seats.find((s) => Number(s.is_loser) === 1);
 
                     let resultNode: React.ReactNode = null;
                     let scoreNode: React.ReactNode = null;
 
-                    if (winnerSeat) {
+                    if (r.result_type === 'chombo') {
+                      const chomboSeat =
+                        winnerSeats[0] ??
+                        loserSeat ??
+                        r.seats.find((s) => s.penalty_point < 0);
+                      const chomboName = chomboSeat
+                        ? game.participants.find((p) => p.member_id === chomboSeat.member_id)?.name || '不明'
+                        : '';
+                      resultNode = (
+                        <div className="flex items-center gap-1.5">
+                          {chomboName && (
+                            <span className="font-semibold text-stats-text truncate">{chomboName}</span>
+                          )}
+                          <span className="text-stats-minus text-[11px] font-medium">チョンボ</span>
+                        </div>
+                      );
+                      scoreNode = (
+                        <span className="font-semibold tabular-nums text-stats-minus">
+                          {chomboSeat && chomboSeat.penalty_point < 0
+                            ? chomboSeat.penalty_point.toLocaleString()
+                            : '-'}
+                        </span>
+                      );
+                    } else if (r.result_type === 'mid_ryukyoku') {
+                      resultNode = <span className="text-stats-muted">途中流局</span>;
+                      scoreNode = <span className="text-stats-muted tabular-nums">-</span>;
+                    } else if (winnerSeats.length > 1 || r.result_type === 'multi_ron') {
+                      const loserP = loserSeat
+                        ? game.participants.find((p) => p.member_id === loserSeat.member_id)
+                        : undefined;
+                      const loserName = loserP?.name || '不明';
+
+                      if (winnerSeats.length > 0) {
+                        resultNode = (
+                          <div className="flex flex-col gap-0.5">
+                            {winnerSeats.map((ws) => {
+                              const wp = game.participants.find((p) => p.member_id === ws.member_id);
+                              const wName = wp?.name || '不明';
+                              return (
+                                <div key={`${ws.seat}-${ws.member_id}`} className="flex items-center gap-1.5">
+                                  <span className="w-16 shrink-0 font-semibold text-stats-text truncate">
+                                    {wName}
+                                  </span>
+                                  {loserSeat && (
+                                    <span className="text-stats-muted text-[11px] flex items-center gap-1">
+                                      <span>&larr;</span>
+                                      <span className="text-stats-text/80">{loserName}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                        scoreNode = (
+                          <div className="flex flex-col gap-0.5 items-end">
+                            {winnerSeats.map((ws) => {
+                              const rawScore = ws.base_point > 0 ? ws.base_point : ws.score_delta;
+                              return (
+                                <span
+                                  key={`${ws.seat}-${ws.member_id}`}
+                                  className="font-semibold tabular-nums text-stats-text"
+                                >
+                                  {rawScore > 0 ? rawScore.toLocaleString() : '-'}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        );
+                      } else {
+                        resultNode = <span className="text-stats-text font-medium">ダブロン</span>;
+                        scoreNode = <span className="text-stats-muted tabular-nums">-</span>;
+                      }
+                    } else if (winnerSeats.length === 1) {
+                      const winnerSeat = winnerSeats[0];
                       const winnerP = game.participants.find((p) => p.member_id === winnerSeat.member_id);
                       const winnerName = winnerP?.name || '不明';
 

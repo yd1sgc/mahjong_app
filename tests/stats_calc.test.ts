@@ -822,4 +822,85 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       expect(pA.kyotakuPoint).toBe(0);
     });
   });
+
+  describe('8. ルール設定準拠のオカなしpt・和了連荘・カスタムノーテン罰符', () => {
+    it('30,000点持ち・ウマ[8, 4, -4, -8]（連盟公式）で okaNashiPt が合計0.0ptかつ正確に算出されること', () => {
+      const jpmlGames: GameData[] = [
+        {
+          game_id: 'jpml-1',
+          played_at: '2026-02-01T12:00:00Z',
+          group_id: 'grp1',
+          rule_name: '連盟公式',
+          rule_config: {
+            basic: {
+              init_score: 30000,
+              return_score: 30000,
+              uma: [8, 4, -4, -8],
+            },
+            detail: { renchan_rule: 'agari', noten_bappu_pt: 3000 },
+          },
+          participants: [
+            { seat: 1, member_id: 'm1', name: 'PlayerA', final_score: 42000, rank: 1, point: 20.0 },
+            { seat: 2, member_id: 'm2', name: 'PlayerB', final_score: 33000, rank: 2, point: 7.0 },
+            { seat: 3, member_id: 'm3', name: 'PlayerC', final_score: 26000, rank: 3, point: -8.0 },
+            { seat: 4, member_id: 'm4', name: 'PlayerD', final_score: 19000, rank: 4, point: -19.0 },
+          ],
+        },
+      ];
+
+      const stats = calculateGameStats(jpmlGames, 'okaNashiPt');
+      const map = Object.fromEntries(stats.map((s) => [s.name, s.okaNashiPt]));
+      expect(map['PlayerA']).toBe(20.0);
+      expect(map['PlayerB']).toBe(7.0);
+      expect(map['PlayerC']).toBe(-8.0);
+      expect(map['PlayerD']).toBe(-19.0);
+      const sum = stats.reduce((acc, s) => acc + s.okaNashiPt, 0);
+      expect(Math.round(sum * 10) / 10).toBe(0.0);
+    });
+
+    it('renchan_rule: "agari" で親テンパイ流局が連荘扱いされず、カスタム noten_bappu_pt が反映されること', () => {
+      const customGames: GameData[] = [
+        {
+          game_id: 'g-custom',
+          played_at: '2026-02-01T14:00:00Z',
+          group_id: 'grp1',
+          rule_name: 'カスタム',
+          rule_config: {
+            basic: { init_score: 30000, return_score: 30000, uma: [8, 4, -4, -8] },
+            detail: { renchan_rule: 'agari', noten_bappu_pt: 6000 },
+          },
+          participants: [
+            { seat: 1, member_id: 'm1', name: 'PlayerA', final_score: 30000, rank: 1, point: 8.0 },
+            { seat: 2, member_id: 'm2', name: 'PlayerB', final_score: 30000, rank: 2, point: 4.0 },
+            { seat: 3, member_id: 'm3', name: 'PlayerC', final_score: 30000, rank: 3, point: -4.0 },
+            { seat: 4, member_id: 'm4', name: 'PlayerD', final_score: 30000, rank: 4, point: -8.0 },
+          ],
+        },
+      ];
+      const rounds: RoundData[] = [
+        {
+          round_id: 'rc1',
+          game_id: 'g-custom',
+          round_index: 0,
+          kyoku_name: '東1局',
+          honba: 0,
+          result_type: 'ryukyoku',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 3000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 3000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 1 },
+            { seat: 2, member_id: 'm2', score_delta: 3000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 3000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 1 },
+            { seat: 3, member_id: 'm3', score_delta: -3000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: -3000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -3000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: -3000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+      ];
+
+      const { roundStats } = calculateRoundStats(customGames, rounds);
+      const pA = roundStats.find((s) => s.name === 'PlayerA')!;
+      const pC = roundStats.find((s) => s.name === 'PlayerC')!;
+
+      expect(pA.oyaRenchanRate).toBe(0.0);
+      expect(pA.notenBappu).toBe(3000);
+      expect(pC.notenBappu).toBe(-3000);
+    });
+  });
 });

@@ -71,13 +71,14 @@ export function useStatsData(): UseStatsDataReturn {
         seatsList,
         { data: grpData, error: grpErr },
         { data: ruleData, error: ruleErr },
-        { data: memData, error: memErr },
+        memList,
         yakumanList,
       ] = await Promise.all([
         fetchAllRows<GameRow>((from, to) =>
           supabase
             .from('games')
             .select('*')
+            .neq('status', 'in_progress')
             .order('played_at', { ascending: false })
             .order('game_id', { ascending: true })
             .range(from, to)
@@ -109,7 +110,13 @@ export function useStatsData(): UseStatsDataReturn {
         ),
         supabase.from('groups').select('*').eq('is_archived', 0),
         supabase.from('rule_templates').select('*').eq('is_archived', 0),
-        supabase.from('members').select('*').eq('is_archived', 0),
+        fetchAllRows<MemberRow>((from, to) =>
+          supabase
+            .from('members')
+            .select('*')
+            .order('member_id', { ascending: true })
+            .range(from, to)
+        ),
         fetchAllRows<YakumanRecordRow>((from, to) =>
           supabase
             .from('yakuman_records')
@@ -122,11 +129,10 @@ export function useStatsData(): UseStatsDataReturn {
 
       if (grpErr) throw new Error(`groups取得失敗: ${grpErr.message}`);
       if (ruleErr) throw new Error(`rule_templates取得失敗: ${ruleErr.message}`);
-      if (memErr) throw new Error(`members取得失敗: ${memErr.message}`);
 
       if (grpData) setGroups(grpData);
       if (ruleData) setRules(ruleData);
-      if (memData) setMembers(memData);
+      setMembers(memList);
 
       // ルールID -> ルール名の正規化マップ作成
       const ruleMap = new Map<string, string>();
@@ -184,41 +190,43 @@ export function useStatsData(): UseStatsDataReturn {
         };
       });
 
-      // RoundData へマッピング
-      const mappedRounds: RoundData[] = roundsList.map((r) => {
-        const seats = [...(seatsByRoundId.get(r.round_id) ?? [])]
-          .sort((a, b) => a.seat - b.seat)
-          .map((s) => ({
-            seat: s.seat,
-            member_id: s.member_id,
-            score_delta: s.score_delta,
-            base_point: s.base_point,
-            honba_point: s.honba_point,
-            kyotaku_point: s.kyotaku_point || 0,
-            penalty_point: s.penalty_point || 0,
-            is_winner: s.is_winner,
-            is_loser: s.is_loser,
-            is_riichi: s.is_riichi,
-            is_furo: s.is_furo,
-            is_tenpai: s.is_tenpai,
-          }));
+      const completedGameIds = new Set(gamesList.map((g) => g.game_id));
 
-        return {
-          round_id: r.round_id,
-          game_id: r.game_id,
-          round_index: r.round_index,
-          kyoku_name: r.kyoku_name,
-          honba: r.honba,
-          result_type: r.result_type,
-          seats,
-        };
-      });
+      // RoundData へマッピング（完了済み対局に属する局のみ）
+      const mappedRounds: RoundData[] = roundsList
+        .filter((r) => completedGameIds.has(r.game_id))
+        .map((r) => {
+          const seats = [...(seatsByRoundId.get(r.round_id) ?? [])]
+            .sort((a, b) => a.seat - b.seat)
+            .map((s) => ({
+              seat: s.seat,
+              member_id: s.member_id,
+              score_delta: s.score_delta,
+              base_point: s.base_point,
+              honba_point: s.honba_point,
+              kyotaku_point: s.kyotaku_point || 0,
+              penalty_point: s.penalty_point || 0,
+              is_winner: s.is_winner,
+              is_loser: s.is_loser,
+              is_riichi: s.is_riichi,
+              is_furo: s.is_furo,
+              is_tenpai: s.is_tenpai,
+            }));
+
+          return {
+            round_id: r.round_id,
+            game_id: r.game_id,
+            round_index: r.round_index,
+            kyoku_name: r.kyoku_name,
+            honba: r.honba,
+            result_type: r.result_type,
+            seats,
+          };
+        });
 
       // 役満レコードを対局・局・メンバーごとにグループ化して集約
       const memberMap = new Map<string, string>();
-      if (memData) {
-        memData.forEach((m) => memberMap.set(m.member_id, m.member_name));
-      }
+      memList.forEach((m) => memberMap.set(m.member_id, m.member_name));
 
       const gameMap = new Map<string, GameRow>();
       gamesList.forEach((g) => gameMap.set(g.game_id, g));
@@ -242,6 +250,7 @@ export function useStatsData(): UseStatsDataReturn {
       >();
 
       yakumanList.forEach((y) => {
+        if (!completedGameIds.has(y.game_id)) return;
         const groupKey = y.round_id
           ? `${y.round_id}_${y.member_id}`
           : `${y.game_id}_${y.member_id}_${y.created_at ? y.created_at.slice(0, 16) : ''}`;
@@ -255,7 +264,10 @@ export function useStatsData(): UseStatsDataReturn {
           const game = gameMap.get(y.game_id);
           const rawDate = game?.played_at || y.created_at || '';
           const dateStr = rawDate ? rawDate.slice(0, 10).replace(/-/g, '/') : '-';
-          const memberName = memberMap.get(y.member_id) || '不明';
+          const participantName = partsByGameId
+            .get(y.game_id)
+            ?.find((p) => p.member_id === y.member_id)?.player_name_snapshot;
+          const memberName = memberMap.get(y.member_id) || participantName || '不明';
 
           let winLabel = '-';
           if (y.round_id) {
