@@ -7,6 +7,7 @@
 
 import React, { useState } from 'react';
 import { GameData } from '@/lib/mahjong/statsCalc';
+import { formatJstDate } from '@/lib/mahjong/dateFormat';
 
 interface GameHistoryTableProps {
   effectiveGames: GameData[];
@@ -118,7 +119,7 @@ export const GameHistoryTable: React.FC<GameHistoryTableProps> = ({
                         {totalCount - (startIdx + idx)}
                       </td>
                       <td className="py-2 px-2.5 text-stats-muted tabular-nums text-[11px]">
-                        {g.played_at ? g.played_at.slice(0, 10) : '日付不明'}
+                        {formatJstDate(g.played_at, '日付不明')}
                       </td>
                       <td className="py-2 px-2.5">{formatP(pSorted[0])}</td>
                       <td className="py-2 px-2.5">{formatP(pSorted[1])}</td>

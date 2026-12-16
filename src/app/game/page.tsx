@@ -20,6 +20,7 @@ import { RuleDetailModal } from '@/components/RuleDetailModal';
 import { GameDetailModal } from '@/components/stats/GameDetailModal';
 import { GameData } from '@/lib/mahjong/statsCalc';
 import { getInitScore } from '@/lib/mahjong/rules';
+import { formatJstDateTime } from '@/lib/mahjong/dateFormat';
 import { WinType } from '@/types/mahjong';
 
 function GameContent() {
@@ -274,7 +275,7 @@ function GameContent() {
             </span>
           </button>
           <span className="text-[10px] text-neutral-500 font-semibold block">
-            {game?.played_at?.slice(0, 16) || ''}
+            {formatJstDateTime(game?.played_at)}
           </span>
         </div>
 

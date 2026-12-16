@@ -7,6 +7,7 @@
 import { RuleConfig } from '@/types/mahjong';
 import { DEFAULT_RETURN_SCORE, DEFAULT_UMA } from './calc';
 import { getInitScore } from './rules';
+import { formatJstDate, getJstYear } from './dateFormat';
 
 export interface GameParticipantItem {
   seat: number;
@@ -580,7 +581,7 @@ export function calculateChartData(
 export function calculateRecords(effectiveGames: GameData[]): RecordsData {
   const allScores: { name: string; score: number; date: string }[] = [];
   effectiveGames.forEach((g) => {
-    const d = g.played_at ? g.played_at.slice(0, 10) : '不明';
+    const d = formatJstDate(g.played_at, '不明');
     g.participants.forEach((p) => {
       allScores.push({ name: p.name, score: p.final_score, date: d });
     });
@@ -614,7 +615,7 @@ export function calculateRecords(effectiveGames: GameData[]): RecordsData {
         cur += 1;
         if (cur > maxS) {
           maxS = cur;
-          maxDate = r.played_at ? r.played_at.slice(0, 10) : '不明';
+          maxDate = formatJstDate(r.played_at, '不明');
         }
       } else {
         cur = 0;
@@ -627,9 +628,7 @@ export function calculateRecords(effectiveGames: GameData[]): RecordsData {
 
     // 2. 現在継続中の連勝（最新対局から過去へ遡る）
     let currentStreak = 0;
-    const lastPlayedAt = sorted[sorted.length - 1].played_at
-      ? sorted[sorted.length - 1].played_at.slice(0, 10)
-      : '不明';
+    const lastPlayedAt = formatJstDate(sorted[sorted.length - 1].played_at, '不明');
     for (let i = sorted.length - 1; i >= 0; i--) {
       if (sorted[i].rank === 1) {
         currentStreak += 1;
@@ -775,7 +774,7 @@ export function filterAggregateVisibleGames<T extends { played_at: string }>(
   let latestTimeMs: number | null = null;
 
   for (const g of games) {
-    const yearCandidate = typeof g.played_at === 'string' ? g.played_at.slice(0, 4) : '';
+    const yearCandidate = typeof g.played_at === 'string' ? getJstYear(g.played_at) : '';
     if (/^\d{4}$/.test(yearCandidate) && yearCandidate > latestYear) {
       latestYear = yearCandidate;
     }
@@ -787,7 +786,7 @@ export function filterAggregateVisibleGames<T extends { played_at: string }>(
   }
 
   return games.filter((g) => {
-    const year = typeof g.played_at === 'string' ? g.played_at.slice(0, 4) : '';
+    const year = typeof g.played_at === 'string' ? getJstYear(g.played_at) : '';
     if (latestYear !== '' && /^\d{4}$/.test(year) && year === latestYear) {
       return true;
     }

@@ -776,6 +776,17 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       const visible = filterAggregateVisibleGames(unsortedAndEdge, false);
       expect(visible.map((g) => g.game_id)).toEqual(['prev-year', 'curr-year']);
     });
+
+    it('filterAggregateVisibleGames: UTC 文字列が JST の年跨ぎ（2026-12-31T15:30:00+00:00 = JST 2027年）で正しく年判定されること', () => {
+      const utcBoundaryGames = [
+        { game_id: 'old-2026', played_at: '2026-05-01T12:00:00+00:00' },
+        { game_id: 'ny-eve-2026', played_at: '2026-12-31T14:00:00+00:00' }, // JST 2026-12-31 23:00
+        { game_id: 'ny-jst-2027', played_at: '2026-12-31T15:30:00+00:00' }, // JST 2027-01-01 00:30
+      ];
+
+      const visible = filterAggregateVisibleGames(utcBoundaryGames, false);
+      expect(visible.map((g) => g.game_id)).toEqual(['ny-eve-2026', 'ny-jst-2027']);
+    });
   });
 
   describe('7. チョンボ局の詳細成績・残供託集計からの除外', () => {
@@ -901,6 +912,28 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       expect(pA.oyaRenchanRate).toBe(0.0);
       expect(pA.notenBappu).toBe(3000);
       expect(pC.notenBappu).toBe(-3000);
+    });
+  });
+
+  describe('9. calculateRecords の日本時間（JST）日付判定', () => {
+    it('深夜帯（UTC 16:00 = JST 翌01:00）の記録日付が JST 基準の日付になること', () => {
+      const lateNightGames: GameData[] = [
+        {
+          ...mockGames[0],
+          game_id: 'late-1',
+          played_at: '2026-12-16T16:00:00Z',
+        },
+        {
+          ...mockGames[1],
+          game_id: 'late-2',
+          played_at: '2026-12-16T17:00:00Z',
+        },
+      ];
+
+      const records = calculateRecords(lateNightGames);
+      expect(records.top5[0].date).toBe('2026-12-17');
+      expect(records.streaks[0].achievedDate).toBe('2026-12-17');
+      expect(records.activeStreaks[0].lastPlayedAt).toBe('2026-12-17');
     });
   });
 });

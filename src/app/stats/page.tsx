@@ -32,6 +32,7 @@ import { SkillEstimationSection } from '@/components/stats/SkillEstimationSectio
 import { CompatibilityMatrix } from '@/components/stats/CompatibilityMatrix';
 import { GameHistoryTable } from '@/components/stats/GameHistoryTable';
 import { GameDetailModal } from '@/components/stats/GameDetailModal';
+import { getJstYear } from '@/lib/mahjong/dateFormat';
 
 export default function StatsPage() {
   const { games, rounds, groups, rules, members, yakumanRecords, loading, error } = useStatsData();
@@ -74,7 +75,7 @@ export default function StatsPage() {
     const set = new Set<string>();
     games.forEach((g) => {
       if (g.played_at) {
-        const y = g.played_at.slice(0, 4);
+        const y = getJstYear(g.played_at);
         if (y) set.add(y);
       }
     });
@@ -151,7 +152,7 @@ export default function StatsPage() {
     return games.filter((g) => {
       if (selectedGroupId !== 'all' && g.group_id !== selectedGroupId) return false;
       if (selectedRuleName !== 'all' && g.rule_name !== selectedRuleName) return false;
-      if (selectedYear !== 'all' && !g.played_at.startsWith(selectedYear)) return false;
+      if (selectedYear !== 'all' && getJstYear(g.played_at) !== selectedYear) return false;
       // ゲスト非表示時は、参加者にゲスト（is_guest === 1）が含まれる対局を除外
       if (!includeGuests && g.participants.some((p) => guestMemberIds.has(p.member_id))) {
         return false;

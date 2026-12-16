@@ -23,6 +23,7 @@ import {
 import { GameData, RoundData } from '@/lib/mahjong/statsCalc';
 import { RuleConfig } from '@/types/mahjong';
 import { fetchAllRows } from '@/lib/supabasePagination';
+import { formatJstDateSlash } from '@/lib/mahjong/dateFormat';
 
 export interface YakumanDisplayItem {
   id: string;
@@ -263,7 +264,7 @@ export function useStatsData(): UseStatsDataReturn {
         } else {
           const game = gameMap.get(y.game_id);
           const rawDate = game?.played_at || y.created_at || '';
-          const dateStr = rawDate ? rawDate.slice(0, 10).replace(/-/g, '/') : '-';
+          const dateStr = formatJstDateSlash(rawDate, '-');
           const participantName = partsByGameId
             .get(y.game_id)
             ?.find((p) => p.member_id === y.member_id)?.player_name_snapshot;

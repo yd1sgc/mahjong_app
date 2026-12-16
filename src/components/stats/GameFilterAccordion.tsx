@@ -7,6 +7,7 @@
 
 import React, { useState } from 'react';
 import { GameData } from '@/lib/mahjong/statsCalc';
+import { formatJstShortDateSlash } from '@/lib/mahjong/dateFormat';
 
 interface GameFilterAccordionProps {
   baseFilteredGames: GameData[];
@@ -93,7 +94,7 @@ export const GameFilterAccordion: React.FC<GameFilterAccordionProps> = ({
                       #{gameNumber}
                     </span>
                     <span className="shrink-0 text-stats-muted text-[11px]">
-                      {g.played_at ? g.played_at.slice(2, 10).replace(/-/g, '/') : ''}
+                      {formatJstShortDateSlash(g.played_at)}
                     </span>
                     <span className="text-xs font-medium text-stats-text truncate">
                       {g.rule_name}

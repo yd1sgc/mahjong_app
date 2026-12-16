@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { GameData, RoundData } from '@/lib/mahjong/statsCalc';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
+import { formatJstDateTime } from '@/lib/mahjong/dateFormat';
 import { supabase } from '@/lib/supabase';
 
 interface GameDetailModalProps {
@@ -284,7 +285,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </h3>
             <div className="flex items-center gap-2 mt-1 pl-3">
               <span className="text-xs text-stats-muted tabular-nums">
-                {game.played_at.slice(0, 16).replace('T', ' ')} / {game.rule_name}
+                {formatJstDateTime(game.played_at)} / {game.rule_name}
               </span>
               <button
                 type="button"

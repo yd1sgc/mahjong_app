@@ -11,6 +11,7 @@ import { useAggregateData } from '@/hooks/useAggregateData';
 import { useSecretAdminUnlock } from '@/hooks/useSecretAdminUnlock';
 import { AdminPinModal } from '@/components/manage/AdminPinModal';
 import { filterAggregateVisibleGames } from '@/lib/mahjong/statsCalc';
+import { formatJstMonthDaySlash } from '@/lib/mahjong/dateFormat';
 
 const RECENT_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20] as const;
 
@@ -299,7 +300,7 @@ export default function AggregatePage() {
                         className="w-4 h-4 rounded-sm accent-stats-accent cursor-pointer shrink-0"
                       />
                       <span className="shrink-0 w-7 text-stats-muted tabular-nums text-[11px]">#{visibleGames.length - idx}</span>
-                      <span className="shrink-0 tabular-nums text-stats-muted text-[11px]">{g.played_at.slice(5, 10).replace('-', '/')}</span>
+                      <span className="shrink-0 tabular-nums text-stats-muted text-[11px]">{formatJstMonthDaySlash(g.played_at)}</span>
                       <span className="text-xs font-medium text-stats-text truncate">{g.rule_name}</span>
                       {g.isInProgress && (
                         <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/60">

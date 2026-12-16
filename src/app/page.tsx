@@ -17,6 +17,7 @@ import { SimpleGameInputModal } from '@/components/SimpleGameInputModal';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
 import { RuleConfig } from '@/types/mahjong';
 import { useHome } from '@/hooks/useHome';
+import { formatJstMonthDayTime } from '@/lib/mahjong/dateFormat';
 
 export default function HomePage() {
   const router = useRouter();
@@ -255,7 +256,7 @@ export default function HomePage() {
                   進行中の対局
                 </span>
                 <span className="text-xs text-stats-muted tabular-nums">
-                  {activeGame.played_at?.slice(5, 16).replace('T', ' ')}
+                  {formatJstMonthDayTime(activeGame.played_at)}
                 </span>
               </div>
               <p className="text-sm font-semibold text-stats-text">
