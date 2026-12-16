@@ -5,6 +5,9 @@ import {
   calculateChartData,
   calculateRecords,
   calculateCompatibilityMatrix,
+  shouldHideStatsTotalPoints,
+  resolveEffectiveStatsSortBy,
+  filterAggregateVisibleGames,
   GameData,
   RoundData,
 } from '../src/lib/mahjong/statsCalc';
@@ -707,6 +710,71 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       expect(aVsB).toBe(131.0);
       expect(bVsA).toBe(-131.0);
       expect(aVsB + bVsA).toBe(0); // 正負反対称
+    });
+  });
+
+  describe('6. 通算ポイント非表示・集計対象年制限ロジック', () => {
+    it('shouldHideStatsTotalPoints: 全期間かつ未解除のときのみ true を返すこと', () => {
+      expect(shouldHideStatsTotalPoints('all', false)).toBe(true);
+      expect(shouldHideStatsTotalPoints('all', true)).toBe(false);
+      expect(shouldHideStatsTotalPoints('2026', false)).toBe(false);
+      expect(shouldHideStatsTotalPoints('2026', true)).toBe(false);
+    });
+
+    it('resolveEffectiveStatsSortBy: 非表示時はポイント系ソートを avgRank にフォールバックすること', () => {
+      expect(resolveEffectiveStatsSortBy('totalPt', true)).toBe('avgRank');
+      expect(resolveEffectiveStatsSortBy('okaNashiPt', true)).toBe('avgRank');
+      expect(resolveEffectiveStatsSortBy('avgRank', true)).toBe('avgRank');
+      expect(resolveEffectiveStatsSortBy('games', true)).toBe('games');
+
+      expect(resolveEffectiveStatsSortBy('totalPt', false)).toBe('totalPt');
+      expect(resolveEffectiveStatsSortBy('okaNashiPt', false)).toBe('okaNashiPt');
+    });
+
+    it('filterAggregateVisibleGames: 未解除時は最新年＋48時間以内の年越し連戦のみ許可し、解除時は全件返すこと', () => {
+      const multiYearGames = [
+        { game_id: 'old-1', played_at: '2025-05-01T12:00:00+09:00' },
+        { game_id: 'ny-eve-early', played_at: '2026-12-28T20:00:00+09:00' },
+        { game_id: 'ny-eve-close', played_at: '2026-12-31T22:00:00+09:00' },
+        { game_id: 'ny-day', played_at: '2027-01-01T02:00:00+09:00' },
+      ];
+
+      // 未解除時: 最新年(2027)と、最新対局(2027-01-01T02:00)から48時間以内の 2026-12-31T22:00 のみ残る
+      const lockedVisible = filterAggregateVisibleGames(multiYearGames, false);
+      expect(lockedVisible.map((g) => g.game_id)).toEqual(['ny-eve-close', 'ny-day']);
+
+      // 解除時: 全件返る
+      const unlockedVisible = filterAggregateVisibleGames(multiYearGames, true);
+      expect(unlockedVisible.map((g) => g.game_id)).toEqual([
+        'old-1',
+        'ny-eve-early',
+        'ny-eve-close',
+        'ny-day',
+      ]);
+    });
+
+    it('filterAggregateVisibleGames: 年明けから日数が進むと前年大晦日の試合は除外されること', () => {
+      const laterJanGames = [
+        { game_id: 'ny-eve', played_at: '2026-12-31T23:00:00+09:00' },
+        { game_id: 'jan-10', played_at: '2027-01-10T18:00:00+09:00' },
+      ];
+
+      const visible = filterAggregateVisibleGames(laterJanGames, false);
+      expect(visible.map((g) => g.game_id)).toEqual(['jan-10']);
+    });
+
+    it('filterAggregateVisibleGames: 未ソート入力・スペース区切り日時・不正値や空配列を安全に処理すること', () => {
+      expect(filterAggregateVisibleGames([], false)).toEqual([]);
+
+      const unsortedAndEdge = [
+        { game_id: 'bad', played_at: 'invalid-date' },
+        { game_id: 'prev-year', played_at: '2025-12-31 23:30:00' },
+        { game_id: 'curr-year', played_at: '2026-01-01 01:00:00' },
+        { game_id: 'prev-old', played_at: '2025-11-01 12:00:00' },
+      ];
+
+      const visible = filterAggregateVisibleGames(unsortedAndEdge, false);
+      expect(visible.map((g) => g.game_id)).toEqual(['prev-year', 'curr-year']);
     });
   });
 });

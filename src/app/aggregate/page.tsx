@@ -7,7 +7,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useAggregateData, GameItem } from '@/hooks/useAggregateData';
+import { useAggregateData } from '@/hooks/useAggregateData';
+import { useSecretAdminUnlock } from '@/hooks/useSecretAdminUnlock';
+import { AdminPinModal } from '@/components/manage/AdminPinModal';
+import { filterAggregateVisibleGames } from '@/lib/mahjong/statsCalc';
 
 const RECENT_PRESETS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20] as const;
 
@@ -21,53 +24,77 @@ interface PlayerAggregate {
 
 export default function AggregatePage() {
   const { games, loading, error, refetch } = useAggregateData();
+  const {
+    isUnlocked,
+    showPinModal,
+    handleSecretTap,
+    handlePinSuccess,
+    handlePinClose,
+  } = useSecretAdminUnlock();
+
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [showGameList, setShowGameList] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // 初期選択: 直近4試合（または存在する全試合）
+  // 未解除時は「最新年の全試合＋最新対局から48時間以内の連戦」のみ表示対象にする
+  const visibleGames = useMemo(
+    () => filterAggregateVisibleGames(games, isUnlocked),
+    [games, isUnlocked]
+  );
+
+  const visibleGameIdSet = useMemo(
+    () => new Set(visibleGames.map((g) => g.game_id)),
+    [visibleGames]
+  );
+
+  const effectiveSelectedGameIds = useMemo(
+    () => selectedGameIds.filter((id) => visibleGameIdSet.has(id)),
+    [selectedGameIds, visibleGameIdSet]
+  );
+
+  // 初期選択: 表示対象から直近4試合（または存在する全試合）
   useEffect(() => {
-    if (!loading && games.length > 0 && !hasInitialized) {
-      const initialCount = Math.min(4, games.length);
-      setSelectedGameIds(games.slice(0, initialCount).map((g) => g.game_id));
+    if (!loading && visibleGames.length > 0 && !hasInitialized) {
+      const initialCount = Math.min(4, visibleGames.length);
+      setSelectedGameIds(visibleGames.slice(0, initialCount).map((g) => g.game_id));
       setHasInitialized(true);
     }
-  }, [loading, games, hasInitialized]);
+  }, [loading, visibleGames, hasInitialized]);
 
   // 直近N試合選択
   const handleSelectRecent = (n: number) => {
     if (Number.isNaN(n)) return;
     if (n === -1) {
       // 全試合
-      setSelectedGameIds(games.map((g) => g.game_id));
+      setSelectedGameIds(visibleGames.map((g) => g.game_id));
     } else {
-      setSelectedGameIds(games.slice(0, n).map((g) => g.game_id));
+      setSelectedGameIds(visibleGames.slice(0, n).map((g) => g.game_id));
     }
   };
 
-  // プルダウン表示値（selectedGameIds から決定論的に導出）
+  // プルダウン表示値（effectiveSelectedGameIds から決定論的に導出）
   const recentSelectValue = useMemo(() => {
-    if (selectedGameIds.length === 0 || games.length === 0) return 'custom';
-    const selectedSet = new Set(selectedGameIds);
+    if (effectiveSelectedGameIds.length === 0 || visibleGames.length === 0) return 'custom';
+    const selectedSet = new Set(effectiveSelectedGameIds);
     for (const n of RECENT_PRESETS) {
       if (
-        selectedGameIds.length === n &&
-        games.length >= n &&
-        games.slice(0, n).every((g) => selectedSet.has(g.game_id))
+        effectiveSelectedGameIds.length === n &&
+        visibleGames.length >= n &&
+        visibleGames.slice(0, n).every((g) => selectedSet.has(g.game_id))
       ) {
         return String(n);
       }
     }
     if (
-      selectedGameIds.length === games.length &&
-      games.every((g) => selectedSet.has(g.game_id))
+      effectiveSelectedGameIds.length === visibleGames.length &&
+      visibleGames.every((g) => selectedSet.has(g.game_id))
     ) {
       return '-1';
     }
     return 'custom';
-  }, [games, selectedGameIds]);
+  }, [visibleGames, effectiveSelectedGameIds]);
 
   // 全解除
   const handleClear = () => {
@@ -76,15 +103,18 @@ export default function AggregatePage() {
 
   // 個別チェック切り替え
   const handleToggleGame = (id: string) => {
-    setSelectedGameIds((prev) =>
-      prev.includes(id) ? prev.filter((gid) => gid !== id) : [...prev, id]
-    );
+    setSelectedGameIds((prev) => {
+      const scoped = prev.filter((gid) => visibleGameIdSet.has(gid));
+      return scoped.includes(id)
+        ? scoped.filter((gid) => gid !== id)
+        : [...scoped, id];
+    });
   };
 
   // 選択試合に基づく集計計算（選択状態が変わった時のみ再計算）
   const { selectedGames, hasInProgressSelected, aggregatedPlayers, totalPtSum, isZeroSumValid } = useMemo(() => {
-    const selectedIdSet = new Set(selectedGameIds);
-    const filteredGames = games.filter((g) => selectedIdSet.has(g.game_id));
+    const selectedIdSet = new Set(effectiveSelectedGameIds);
+    const filteredGames = visibleGames.filter((g) => selectedIdSet.has(g.game_id));
     const hasInProgress = filteredGames.some((g) => g.isInProgress);
 
     const playerMap = new Map<string, PlayerAggregate>();
@@ -129,7 +159,7 @@ export default function AggregatePage() {
       totalPtSum: sumPt,
       isZeroSumValid: Math.abs(sumPt) < 0.05,
     };
-  }, [games, selectedGameIds]);
+  }, [visibleGames, effectiveSelectedGameIds]);
 
   // 結果コピー
   const handleCopy = async () => {
@@ -157,7 +187,10 @@ export default function AggregatePage() {
     <main className="w-full min-h-screen bg-slate-bg text-stats-text max-w-xl mx-auto p-4 flex flex-col gap-4">
       {/* ヘッダー */}
       <header className="flex items-center justify-between border-b border-slate-border pb-3">
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+        <h1
+          onClick={handleSecretTap}
+          className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5 select-none"
+        >
           合計集計
         </h1>
 
@@ -195,7 +228,7 @@ export default function AggregatePage() {
               </span>
             )}
             <span className="text-xs font-semibold px-2 py-0.5 rounded-sm bg-slate-bg text-stats-accent border border-stats-accent/50 tabular-nums">
-              {selectedGameIds.length} 試合
+              {effectiveSelectedGameIds.length} 試合
             </span>
           </div>
         </div>
@@ -211,7 +244,7 @@ export default function AggregatePage() {
             >
               {recentSelectValue === 'custom' && (
                 <option value="custom" disabled className="bg-slate-surface text-stats-muted">
-                  {selectedGameIds.length === 0 ? '未選択' : '個別選択'}
+                  {effectiveSelectedGameIds.length === 0 ? '未選択' : '個別選択'}
                 </option>
               )}
               {RECENT_PRESETS.map((n) => (
@@ -219,7 +252,7 @@ export default function AggregatePage() {
                   {n} 試合
                 </option>
               ))}
-              <option value="-1" className="bg-slate-surface text-stats-text">全 {games.length} 試合</option>
+              <option value="-1" className="bg-slate-surface text-stats-text">全 {visibleGames.length} 試合</option>
             </select>
           </div>
 
@@ -245,8 +278,8 @@ export default function AggregatePage() {
 
           {showGameList && (
             <div className="flex flex-col gap-1 max-h-56 overflow-y-auto mt-2 p-1.5 bg-slate-bg rounded-sm border border-slate-border">
-              {games.map((g, idx) => {
-                const isSelected = selectedGameIds.includes(g.game_id);
+              {visibleGames.map((g, idx) => {
+                const isSelected = effectiveSelectedGameIds.includes(g.game_id);
                 const topPlayer = g.participants[0]?.name || '不明';
 
                 return (
@@ -265,7 +298,7 @@ export default function AggregatePage() {
                         onChange={() => handleToggleGame(g.game_id)}
                         className="w-4 h-4 rounded-sm accent-stats-accent cursor-pointer shrink-0"
                       />
-                      <span className="shrink-0 w-7 text-stats-muted tabular-nums text-[11px]">#{games.length - idx}</span>
+                      <span className="shrink-0 w-7 text-stats-muted tabular-nums text-[11px]">#{visibleGames.length - idx}</span>
                       <span className="shrink-0 tabular-nums text-stats-muted text-[11px]">{g.played_at.slice(5, 10).replace('-', '/')}</span>
                       <span className="text-xs font-medium text-stats-text truncate">{g.rule_name}</span>
                       {g.isInProgress && (
@@ -444,6 +477,14 @@ export default function AggregatePage() {
           &larr; ホーム画面へ戻る
         </Link>
       </footer>
+
+      <AdminPinModal
+        isOpen={showPinModal}
+        onClose={handlePinClose}
+        onSuccess={handlePinSuccess}
+        title="表示モード切替"
+        description="管理PINを入力してください。"
+      />
     </main>
   );
 }

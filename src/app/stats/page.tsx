@@ -16,7 +16,12 @@ import {
   calculateRecords,
   calculateCompatibilityMatrix,
   filterYakumanRecords,
+  shouldHideStatsTotalPoints,
+  resolveEffectiveStatsSortBy,
+  StatsSortKey,
 } from '@/lib/mahjong/statsCalc';
+import { useSecretAdminUnlock } from '@/hooks/useSecretAdminUnlock';
+import { AdminPinModal } from '@/components/manage/AdminPinModal';
 import { GameFilterAccordion } from '@/components/stats/GameFilterAccordion';
 import { GameStatsTable } from '@/components/stats/GameStatsTable';
 import { StatsDetailsTab } from '@/components/stats/StatsDetailsTab';
@@ -34,14 +39,23 @@ export default function StatsPage() {
   // フィルター状態
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
   const [selectedRuleName, setSelectedRuleName] = useState<string>('all');
-  const [selectedYear, setSelectedYear] = useState<string>('all');
+  const [selectedYearOverride, setSelectedYearOverride] = useState<string | null>(null);
   const [includeGuests, setIncludeGuests] = useState<boolean>(false);
+
+  // 隠し操作による通算ポイント表示切替
+  const {
+    isUnlocked,
+    showPinModal,
+    handleSecretTap,
+    handlePinSuccess,
+    handlePinClose,
+  } = useSecretAdminUnlock();
 
   // 詳細試合IDアコーディオンフィルター
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
 
   // 試合成績ソート
-  const [sortBy, setSortBy] = useState<'totalPt' | 'okaNashiPt' | 'avgRank' | 'games'>('totalPt');
+  const [sortBy, setSortBy] = useState<StatsSortKey>('totalPt');
 
   // 詳細成績タブ (basic, datan, syubi, riichi, furo, oyako)
   const [activeDetailTab, setActiveDetailTab] = useState<'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako'>('basic');
@@ -66,6 +80,11 @@ export default function StatsPage() {
     });
     return Array.from(set).sort().reverse();
   }, [games]);
+
+  // 初期集計年は最新年（今年）を自動選択
+  const selectedYear = selectedYearOverride ?? yearOptions[0] ?? 'all';
+  const isTotalPointsHidden = shouldHideStatsTotalPoints(selectedYear, isUnlocked);
+  const effectiveSortBy = resolveEffectiveStatsSortBy(sortBy, isTotalPointsHidden);
 
   // ルール名の選択肢（対局データ内の名称およびテンプレートから集約・正規化）
   const ruleOptions = useMemo(() => {
@@ -110,7 +129,7 @@ export default function StatsPage() {
   };
 
   const handleYearChange = (year: string) => {
-    setSelectedYear(year);
+    setSelectedYearOverride(year);
     setSelectedGameIds([]);
   };
 
@@ -170,8 +189,8 @@ export default function StatsPage() {
 
   // ── 試合成績集計 ──
   const rawGameStats = useMemo(() => {
-    return calculateGameStats(effectiveGames, sortBy);
-  }, [effectiveGames, sortBy]);
+    return calculateGameStats(effectiveGames, effectiveSortBy);
+  }, [effectiveGames, effectiveSortBy]);
 
   const gameStats = useMemo(() => {
     if (includeGuests) return rawGameStats;
@@ -214,8 +233,9 @@ export default function StatsPage() {
 
   // ── 総合ポイント推移グラフデータ ──
   const chartData = useMemo(() => {
+    if (isTotalPointsHidden) return [];
     return calculateChartData(effectiveGames, chartMembers);
-  }, [effectiveGames, chartMembers]);
+  }, [effectiveGames, chartMembers, isTotalPointsHidden]);
 
   // ── レコード（最高Top5、最低Top5、連勝記録） ──
   const rawRecords = useMemo(() => {
@@ -261,7 +281,10 @@ export default function StatsPage() {
       {/* ─── ヘッダー ─── */}
       <header className="flex items-center justify-between border-b border-slate-border pb-3">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+          <h1
+            onClick={handleSecretTap}
+            className="text-lg sm:text-xl font-bold tracking-tight text-stats-text border-l-[3px] border-stats-accent pl-2.5 select-none"
+          >
             成績集計・分析
           </h1>
           <p className="text-xs text-stats-muted mt-1 tabular-nums pl-3">
@@ -381,8 +404,9 @@ export default function StatsPage() {
       {/* ─── 試合成績セクション ─── */}
       <GameStatsTable
         gameStats={gameStats}
-        sortBy={sortBy}
+        sortBy={effectiveSortBy}
         setSortBy={setSortBy}
+        hidePoints={isTotalPointsHidden}
       />
 
       {/* ─── 詳細成績テーブル (6タブ分割) ─── */}
@@ -396,12 +420,14 @@ export default function StatsPage() {
       <StyleScatterChart roundStats={roundStats} />
 
       {/* ─── 総合ポイント推移グラフ ─── */}
-      <ScoreTrendChart
-        allPlayerNames={allPlayerNames}
-        chartMembers={chartMembers}
-        setChartMembers={setChartMembers}
-        chartData={chartData}
-      />
+      {!isTotalPointsHidden && (
+        <ScoreTrendChart
+          allPlayerNames={allPlayerNames}
+          chartMembers={chartMembers}
+          setChartMembers={setChartMembers}
+          chartData={chartData}
+        />
+      )}
 
       {/* ─── レコード ─── */}
       <StatsRecords records={records} yakumanRecords={effectiveYakumanRecords} />
@@ -446,6 +472,14 @@ export default function StatsPage() {
           &larr; ホーム画面へ戻る
         </Link>
       </footer>
+
+      <AdminPinModal
+        isOpen={showPinModal}
+        onClose={handlePinClose}
+        onSuccess={handlePinSuccess}
+        title="表示モード切替"
+        description="管理PINを入力してください。"
+      />
     </main>
   );
 }

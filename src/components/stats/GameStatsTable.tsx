@@ -6,18 +6,20 @@
 'use client';
 
 import React from 'react';
-import { GameStatsRow } from '@/lib/mahjong/statsCalc';
+import { GameStatsRow, StatsSortKey } from '@/lib/mahjong/statsCalc';
 
 interface GameStatsTableProps {
   gameStats: GameStatsRow[];
-  sortBy: 'totalPt' | 'okaNashiPt' | 'avgRank' | 'games';
-  setSortBy: (sortBy: 'totalPt' | 'okaNashiPt' | 'avgRank' | 'games') => void;
+  sortBy: StatsSortKey;
+  setSortBy: (sortBy: StatsSortKey) => void;
+  hidePoints?: boolean;
 }
 
 export const GameStatsTable: React.FC<GameStatsTableProps> = ({
   gameStats,
   sortBy,
   setSortBy,
+  hidePoints = false,
 }) => {
   return (
     <section className="flex flex-col gap-2">
@@ -29,11 +31,11 @@ export const GameStatsTable: React.FC<GameStatsTableProps> = ({
           <span>並び順:</span>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'totalPt' | 'okaNashiPt' | 'avgRank' | 'games')}
+            onChange={(e) => setSortBy(e.target.value as StatsSortKey)}
             className="bg-slate-surface border border-slate-border rounded-sm px-2 py-1 text-xs text-stats-text font-medium focus:outline-none focus:border-stats-accent"
           >
-            <option value="totalPt">総合pt</option>
-            <option value="okaNashiPt">オカなしpt</option>
+            {!hidePoints && <option value="totalPt">総合pt</option>}
+            {!hidePoints && <option value="okaNashiPt">オカなしpt</option>}
             <option value="avgRank">平均順位</option>
             <option value="games">試合数</option>
           </select>
@@ -51,8 +53,8 @@ export const GameStatsTable: React.FC<GameStatsTableProps> = ({
               <tr className="border-b border-slate-border bg-slate-bg text-[11px] font-semibold text-stats-muted">
                 <th className="py-2 px-3">名前</th>
                 <th className="py-2 px-2 text-center">試合数</th>
-                <th className="py-2 px-2.5 text-right">総合pt</th>
-                <th className="py-2 px-2.5 text-right">オカなしpt</th>
+                {!hidePoints && <th className="py-2 px-2.5 text-right">総合pt</th>}
+                {!hidePoints && <th className="py-2 px-2.5 text-right">オカなしpt</th>}
                 <th className="py-2 px-2 text-center">平均順位</th>
                 <th className="py-2 px-2 text-center">連対率</th>
                 <th className="py-2 px-2 text-center">ラス回避率</th>
@@ -67,20 +69,24 @@ export const GameStatsTable: React.FC<GameStatsTableProps> = ({
                 <tr key={s.name} className="hover:bg-slate-elevated/70 transition-colors">
                   <td className="py-2 px-3 font-semibold text-sm text-stats-text">{s.name}</td>
                   <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{s.games}</td>
-                  <td
-                    className={`py-2 px-2.5 text-right font-semibold tabular-nums ${
-                      s.totalPt > 0
-                        ? 'text-stats-plus'
-                        : s.totalPt < 0
-                        ? 'text-stats-minus'
-                        : 'text-stats-muted'
-                    }`}
-                  >
-                    {s.totalPt > 0 ? `+${s.totalPt.toFixed(1)}` : s.totalPt.toFixed(1)}
-                  </td>
-                  <td className="py-2 px-2.5 text-right tabular-nums text-stats-text">
-                    {s.okaNashiPt.toFixed(1)}
-                  </td>
+                  {!hidePoints && (
+                    <td
+                      className={`py-2 px-2.5 text-right font-semibold tabular-nums ${
+                        s.totalPt > 0
+                          ? 'text-stats-plus'
+                          : s.totalPt < 0
+                          ? 'text-stats-minus'
+                          : 'text-stats-muted'
+                      }`}
+                    >
+                      {s.totalPt > 0 ? `+${s.totalPt.toFixed(1)}` : s.totalPt.toFixed(1)}
+                    </td>
+                  )}
+                  {!hidePoints && (
+                    <td className="py-2 px-2.5 text-right tabular-nums text-stats-text">
+                      {s.okaNashiPt.toFixed(1)}
+                    </td>
+                  )}
                   <td className="py-2 px-2 text-center font-medium tabular-nums text-stats-text">
                     {s.avgRank.toFixed(2)}
                   </td>

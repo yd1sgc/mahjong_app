@@ -700,3 +700,88 @@ export function filterYakumanRecords<T extends { game_id: string; member_name: s
     return true;
   });
 }
+
+export type StatsSortKey = 'totalPt' | 'okaNashiPt' | 'avgRank' | 'games';
+
+/**
+ * 成績画面で通算総合ポイント・推移グラフを隠すべきかを判定する純粋関数
+ * 「全期間」選択中かつPIN未解除のときのみ true（絞り込み有無に依らず一律非表示）
+ */
+export function shouldHideStatsTotalPoints(
+  selectedYear: string,
+  isUnlocked: boolean
+): boolean {
+  return selectedYear === 'all' && !isUnlocked;
+}
+
+/**
+ * 通算ポイント非表示時にソート順がポイント系にならないよう実効ソートキーを決定する純粋関数
+ */
+export function resolveEffectiveStatsSortBy(
+  sortBy: StatsSortKey,
+  hideTotalPoints: boolean
+): StatsSortKey {
+  if (hideTotalPoints && (sortBy === 'totalPt' || sortBy === 'okaNashiPt')) {
+    return 'avgRank';
+  }
+  return sortBy;
+}
+
+const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+
+function parsePlayedAtMs(playedAt: string): number | null {
+  if (!playedAt) return null;
+  const normalized =
+    playedAt.includes(' ') && !playedAt.includes('T')
+      ? playedAt.replace(' ', 'T')
+      : playedAt;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * 合計集計画面で表示・選択可能な試合を絞り込む純粋関数
+ * PIN未解除時は「最新年の全試合」および「最新対局から48時間以内の連戦」のみ許可する
+ */
+export function filterAggregateVisibleGames<T extends { played_at: string }>(
+  games: T[],
+  isUnlocked: boolean
+): T[] {
+  if (isUnlocked || games.length === 0) {
+    return games;
+  }
+
+  let latestYear = '';
+  let latestTimeMs: number | null = null;
+
+  for (const g of games) {
+    const yearCandidate = typeof g.played_at === 'string' ? g.played_at.slice(0, 4) : '';
+    if (/^\d{4}$/.test(yearCandidate) && yearCandidate > latestYear) {
+      latestYear = yearCandidate;
+    }
+
+    const ms = typeof g.played_at === 'string' ? parsePlayedAtMs(g.played_at) : null;
+    if (ms !== null && (latestTimeMs === null || ms > latestTimeMs)) {
+      latestTimeMs = ms;
+    }
+  }
+
+  return games.filter((g) => {
+    const year = typeof g.played_at === 'string' ? g.played_at.slice(0, 4) : '';
+    if (latestYear !== '' && /^\d{4}$/.test(year) && year === latestYear) {
+      return true;
+    }
+
+    const ms = typeof g.played_at === 'string' ? parsePlayedAtMs(g.played_at) : null;
+    if (
+      latestTimeMs !== null &&
+      ms !== null &&
+      latestTimeMs - ms >= 0 &&
+      latestTimeMs - ms <= FORTY_EIGHT_HOURS_MS
+    ) {
+      return true;
+    }
+
+    return false;
+  });
+}
