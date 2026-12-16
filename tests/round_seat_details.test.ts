@@ -344,4 +344,80 @@ describe('computeRoundSeatDetails (内訳整合性恒等式検証)', () => {
     expect(seatB.basePoint).toBe(3900);
     expect(seatB.kyotakuPoint).toBe(1000);
   });
+
+  it('チョンボ局では defaultHan / defaultFu が渡されても han / fu が null になること', () => {
+    const round: RoundRecord = {
+      round_index: 0,
+      kyoku_name: '東1局',
+      honba: 0,
+      win_type: 'chombo',
+      winner: 'PlayerA',
+      loser: null,
+      score: 0,
+      riichi: [],
+    };
+    const nextSnapshot = recalculateState(players, 25000, ruleConfig, [round]);
+    const details = computeRoundSeatDetails({
+      players,
+      round,
+      startRiichiSticks: 0,
+      startHonba: 0,
+      scoresBefore: { PlayerA: 25000, PlayerB: 25000, PlayerC: 25000, PlayerD: 25000 },
+      scoresAfter: nextSnapshot.scores,
+      ruleConfig,
+      defaultHan: 1,
+      defaultFu: 30,
+    });
+    for (const d of details) {
+      expect(d.han).toBeNull();
+      expect(d.fu).toBeNull();
+      expect(d.basePoint + d.honbaPoint + d.kyotakuPoint + d.penaltyPoint).toBe(d.scoreDelta);
+    }
+  });
+
+  it('非300倍数の親ツモで100点未満の端数が出ず、非3倍数本場でも全座席で恒等式が成立すること', () => {
+    const history: RoundRecord[] = [
+      {
+        round_index: 0,
+        kyoku_name: '東1局',
+        honba: 0,
+        win_type: 'ryukyoku',
+        winner: null,
+        loser: null,
+        score: 0,
+        tenpai: ['PlayerA'],
+        riichi: [],
+      },
+      {
+        round_index: 1,
+        kyoku_name: '東1局',
+        honba: 1,
+        win_type: 'tsumo',
+        winner: 'PlayerA',
+        loser: null,
+        score: 1100, // 親変更後を想定した非300倍数素点 -> roundUp100(1100/3) = 400
+        riichi: [],
+      },
+    ];
+    const allDetails = computeAllRoundsDetails(players, 25000, ruleConfig, history);
+    const tsumoDetail = allDetails[1];
+    for (const s of tsumoDetail.seatDetails) {
+      expect(Math.abs(s.scoreDelta % 100)).toBe(0);
+      expect(s.basePoint + s.honbaPoint + s.kyotakuPoint + s.penaltyPoint).toBe(s.scoreDelta);
+    }
+    const dealerSeat = tsumoDetail.seatDetails.find((s) => s.player === 'PlayerA')!;
+    expect(dealerSeat.scoreDelta).toBe(1500);
+    expect(dealerSeat.basePoint).toBe(1200);
+    expect(dealerSeat.honbaPoint).toBe(300);
+
+    // honba_pt が3の倍数でないカスタムルール（例: 100点）でも恒等式が成立すること
+    const customRule: RuleConfig = {
+      basic: { init_score: 25000 },
+      detail: { honba_pt: 100, riichi_pt: 1000, noten_bappu_pt: 3000 },
+    };
+    const customDetails = computeAllRoundsDetails(players, 25000, customRule, history);
+    for (const s of customDetails[1].seatDetails) {
+      expect(s.basePoint + s.honbaPoint + s.kyotakuPoint + s.penaltyPoint).toBe(s.scoreDelta);
+    }
+  });
 });

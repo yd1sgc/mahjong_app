@@ -379,15 +379,17 @@ function GameContent() {
         riichiDeclared={gameState?.riichiDeclared ?? []}
       />
 
-      {/* 局修正モーダル */}
-      <RoundEditModal
-        isOpen={roundEditModalOpen}
-        onClose={() => setRoundEditModalOpen(false)}
-        players={players}
-        ruleConfig={ruleConfig}
-        roundHistory={gameState?.roundHistory ?? []}
-        onSave={handleUpdateRoundWithToast}
-      />
+      {/* 局修正モーダル（開いている間のみマウントし、開くたびに最新局履歴から初期化） */}
+      {roundEditModalOpen && (
+        <RoundEditModal
+          isOpen={true}
+          onClose={() => setRoundEditModalOpen(false)}
+          players={players}
+          ruleConfig={ruleConfig}
+          roundHistory={gameState?.roundHistory ?? []}
+          onSave={handleUpdateRoundWithToast}
+        />
+      )}
 
       {/* トースト通知 */}
       {toast && (
@@ -543,6 +545,11 @@ function GameContent() {
                 {hasMismatch && (
                   <div className="text-[11px] font-sans text-rose-400 font-bold pt-1 border-t border-rose-900/40">
                     点棒またはポイントの合計が一致していません。局修正で入力内容をご確認ください。
+                  </div>
+                )}
+                {(gameState?.riichiDeclared.length ?? 0) > 0 && (
+                  <div className="text-[11px] font-sans text-amber-300 font-bold pt-1 border-t border-neutral-800">
+                    進行中の未確定リーチ宣言（{gameState!.riichiDeclared.join('・')}）は精算に含まれず取り消されます。
                   </div>
                 )}
               </div>

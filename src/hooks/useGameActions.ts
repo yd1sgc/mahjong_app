@@ -369,24 +369,24 @@ export function useGameActions({
   ]);
 
 
-  // 6. 対局の確定・精算終了
+  // 6. 対局の確定・精算終了（未確定の局中リーチを除外した確定済み baseState 基準）
   const finishGame = useCallback(async (): Promise<boolean> => {
-    if (!gameState || !game || !isRecorder || isBusyRef.current) return false;
+    if (!baseState || !game || !isRecorder || isBusyRef.current) return false;
 
     try {
       isBusyRef.current = true;
       setLoading(true);
       const lastRound =
-        gameState.roundHistory.length > 0
-          ? gameState.roundHistory[gameState.roundHistory.length - 1]
+        baseState.roundHistory.length > 0
+          ? baseState.roundHistory[baseState.roundHistory.length - 1]
           : undefined;
       const settlements = calculateGameSettlement(
         players,
-        gameState.scores,
+        baseState.scores,
         ruleConfig,
-        gameState.riichiStick,
+        baseState.riichiStick,
         lastRound,
-        gameState.roundHistory
+        baseState.roundHistory
       );
 
       const settlementPayload = settlements.map((s) => ({
@@ -421,7 +421,7 @@ export function useGameActions({
       setLoading(false);
     }
   }, [
-    gameState,
+    baseState,
     game,
     isRecorder,
     players,

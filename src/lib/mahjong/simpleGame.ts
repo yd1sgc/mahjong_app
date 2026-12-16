@@ -33,7 +33,10 @@ export interface SimpleGamePayload {
  */
 export function validateSimpleGameScores(scores: number[], expectedTotal: number = 100000): boolean {
   if (scores.length !== 4) return false;
-  const total = scores.reduce((sum, s) => sum + (Number.isFinite(s) ? s : 0), 0);
+  if (scores.some((s) => typeof s !== 'number' || !Number.isFinite(s) || !Number.isInteger(s))) {
+    return false;
+  }
+  const total = scores.reduce((sum, s) => sum + s, 0);
   return total === expectedTotal;
 }
 

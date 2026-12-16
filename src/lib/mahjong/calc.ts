@@ -59,10 +59,9 @@ export function calculateScore(
     base = 4000; // 倍満
   } else if (han < 13) {
     base = 6000; // 三倍満
-  } else if (han < 26) {
-    base = 8000; // 役満
   } else {
-    base = 16000; // 二倍役満 / 数え役満
+    const yakumanMult = Math.floor(han / 13);
+    base = 8000 * yakumanMult; // 役満・数え役満・複合役満 (1倍〜)
   }
 
   if (isTsumo) {

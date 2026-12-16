@@ -268,6 +268,33 @@ describe('Phase 1 Bugfixes', () => {
         },
       ]);
     });
+
+    it('multi_ron で DB 上の han / fu が null の場合は 1翻30符へ捏造せず null を維持すること', () => {
+      const rounds: RoundWithSeats[] = [
+        {
+          round_id: 'r3',
+          game_id: 'g1',
+          round_index: 0,
+          kyoku_name: '東1局',
+          honba: 0,
+          riichi_sticks: 0,
+          result_type: 'multi_ron',
+          created_at: '2026-01-01T00:10:00Z',
+          round_seats: [
+            makeSeat('r3', 1, 'm1', { is_winner: 1, base_point: 3900, han: null, fu: null }),
+            makeSeat('r3', 2, 'm2', { is_loser: 1 }),
+            makeSeat('r3', 3, 'm3', { is_winner: 1, base_point: 2000, han: null, fu: null }),
+            makeSeat('r3', 4, 'm4'),
+          ],
+        },
+      ];
+
+      const mapped = mapDbRoundsToRecords(rounds, participants, []);
+      expect(mapped[0].multi_wins).toEqual([
+        { winner: 'A', points_data: { total: 3900, han: null, fu: null } },
+        { winner: 'C', points_data: { total: 2000, han: null, fu: null } },
+      ]);
+    });
   });
 
   describe('4. generateUniqueGroupDisplayId の衝突回避', () => {

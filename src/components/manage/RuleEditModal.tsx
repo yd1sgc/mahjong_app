@@ -10,7 +10,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { RuleTemplateRow } from '@/types/database';
-import { validateRuleInput, MAX_RULE_NAME_LENGTH } from '@/lib/mahjong/validation';
+import {
+  calcExpectedUmaSum,
+  validateRuleInput,
+  MAX_RULE_NAME_LENGTH,
+} from '@/lib/mahjong/validation';
 import { RuleConfig } from '@/types/mahjong';
 import { AdminPinModal } from '@/components/manage/AdminPinModal';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
@@ -615,15 +619,36 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
               </div>
 
               {/* ウマ入力 */}
+              {(() => {
+                const umaSum = Math.round((uma1 + uma2 + uma3 + uma4) * 10) / 10;
+                const expectedUmaSum =
+                  Number.isFinite(initScore) && Number.isFinite(returnScore)
+                    ? calcExpectedUmaSum(initScore, returnScore)
+                    : null;
+                const isUmaMismatch =
+                  expectedUmaSum !== null &&
+                  (!Number.isFinite(umaSum) || Math.abs(umaSum - expectedUmaSum) > 0.0001);
+                return (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-semibold text-stats-muted">
+                        順位ウマ（1位はオカ込み: 1位 / 2位 / 3位 / 4位）
+                      </label>
+                      <span
+                        className={`text-[11px] tabular-nums ${
+                          isUmaMismatch ? 'text-rose-400 font-bold' : 'text-stats-muted'
+                        }`}
+                      >
+                        合計: {Number.isFinite(umaSum) ? umaSum : '-'} pt
+                        {expectedUmaSum !== null && (
+                          <> / 基準(オカ): {expectedUmaSum > 0 ? '+' : ''}{expectedUmaSum} pt</>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-stats-muted">
-                    順位ウマ (1位 / 2位 / 3位 / 4位)
-                  </label>
-                  <span className="text-[11px] tabular-nums text-stats-muted">
-                    合計: {uma1 + uma2 + uma3 + uma4} pt
-                  </span>
-                </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   <input
                     type="number"

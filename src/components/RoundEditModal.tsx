@@ -1,18 +1,27 @@
 /**
  * 過去局修正モーダルコンポーネント（RoundEditModal）
  * docs/round_edit_detailed_design.md 準拠
- * 
+ *
  * - 過去局（第1局〜最新局）の選択・結果編集
- * - ロン / ツモ / ダブロン / 流局 / チョンボ 完全対応
- * - 純粋ドメイン層（computeAllRoundsDetails）によるリアルタイム再計算差分プレビュー
- * - history.pushState / popstate 連動によるスマホ戻る操作での誤離脱防止
+ * - 純粋ドメイン層（roundEdit.ts / rules.ts）による状態構築・検証・連鎖再計算プレビュー
  */
 
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { RoundRecord, RuleConfig, WinType } from '@/types/mahjong';
-import { computeAllRoundsDetails, getInitScore, getRoundName } from '@/lib/mahjong/rules';
+import React, { useMemo, useState } from 'react';
+import { RoundRecord, RuleConfig } from '@/types/mahjong';
+import {
+  computeAllRoundsDetails,
+  getInitScore,
+  recalculateState,
+} from '@/lib/mahjong/rules';
+import {
+  buildEditedRoundRecord,
+  checkPreviewZeroSum,
+  createInitialRoundEditForm,
+  RoundEditFormState,
+  validateEditedRound,
+} from '@/lib/mahjong/roundEdit';
 
 interface RoundEditModalProps {
   isOpen: boolean;
@@ -35,66 +44,26 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
   roundHistory,
   onSave,
 }) => {
-  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const [selectedIdx, setSelectedIdx] = useState<number>(() =>
+    Math.max(0, roundHistory.length - 1)
+  );
+  const safeIdx =
+    roundHistory.length > 0
+      ? Math.min(Math.max(0, selectedIdx), roundHistory.length - 1)
+      : 0;
 
-  // フォーム編集ステート
-  const [winType, setWinType] = useState<WinType>('ron');
-  const [winner, setWinner] = useState<string | null>(null);
-  const [loser, setLoser] = useState<string | null>(null);
-  const [score, setScore] = useState<number>(8000);
-  const [han, setHan] = useState<number>(4);
-  const [fu, setFu] = useState<number>(30);
-  const [riichi, setRiichi] = useState<string[]>([]);
-  const [furo, setFuro] = useState<string[]>([]);
-  const [tenpai, setTenpai] = useState<string[]>([]);
-  const [multiWinners, setMultiWinners] = useState<{
-    winner: string;
-    total: number;
-    han: number;
-    fu: number;
-    yakuman_names?: string[];
-  }[]>([]);
+  const [form, setForm] = useState<RoundEditFormState>(() =>
+    createInitialRoundEditForm(roundHistory[safeIdx])
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // モーダルオープン時または局選択変更時の初期値ロード
-  useEffect(() => {
-    if (!isOpen || roundHistory.length === 0) return;
-    const validIdx = Math.min(selectedIdx, roundHistory.length - 1);
-    const target = roundHistory[validIdx];
-    if (!target) return;
-
-    setWinType(target.win_type);
-    setWinner(target.winner);
-    setLoser(target.loser);
-    setScore(target.score || 0);
-    setHan(target.han || 1);
-    setFu(target.fu || 30);
-    const initialRiichi = target.riichi || [];
-    setRiichi(initialRiichi);
-    setFuro(target.furo || []);
-    setTenpai(
-      target.win_type === 'ryukyoku'
-        ? Array.from(new Set([...(target.tenpai || []), ...initialRiichi]))
-        : target.tenpai || []
-    );
-
-    if (target.win_type === 'multi_ron' && target.multi_wins) {
-      setMultiWinners(
-        target.multi_wins.map((w) => ({
-          winner: w.winner,
-          total: w.points_data?.total || 0,
-          han: w.points_data?.han || 1,
-          fu: w.points_data?.fu || 30,
-          yakuman_names: w.points_data?.yakuman_names,
-        }))
-      );
-    } else {
-      setMultiWinners([]);
-    }
-  }, [isOpen, selectedIdx, roundHistory]);
-
-  const handleClose = () => {
-    onClose();
+  const handleSelectRound = (nextIdx: number) => {
+    const clamped =
+      roundHistory.length > 0
+        ? Math.min(Math.max(0, nextIdx), roundHistory.length - 1)
+        : 0;
+    setSelectedIdx(clamped);
+    setForm(createInitialRoundEditForm(roundHistory[clamped]));
   };
 
   // 修正前の最新持ち点（モーダル表示中に不変・1回のみ計算）
@@ -108,125 +77,87 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
   }, [isOpen, players, ruleConfig, roundHistory]);
 
   // 編集中の入力データから仮の RoundRecord を構築
-  const currentEditingRound: RoundRecord = useMemo(() => {
-    const orig = roundHistory[selectedIdx] || {};
-    return {
-      ...orig,
-      win_type: winType,
-      winner: winType === 'multi_ron' || winType === 'ryukyoku' ? null : winner,
-      loser: winType === 'ron' || winType === 'multi_ron' ? loser : null,
-      score: winType === 'multi_ron' ? 0 : score,
-      han: han,
-      fu: fu,
-      riichi: riichi,
-      furo: furo,
-      tenpai: winType === 'ryukyoku' ? Array.from(new Set([...tenpai, ...riichi])) : [],
-      multi_wins:
-        winType === 'multi_ron'
-          ? multiWinners.map((mw) => ({
-              winner: mw.winner,
-              points_data: {
-                total: mw.total,
-                han: mw.han,
-                fu: mw.fu,
-                ...(mw.yakuman_names && mw.yakuman_names.length > 0
-                  ? { yakuman_names: mw.yakuman_names }
-                  : {}),
-              },
-            }))
-          : undefined,
-    };
-  }, [
-    roundHistory,
-    selectedIdx,
-    winType,
-    winner,
-    loser,
-    score,
-    han,
-    fu,
-    riichi,
-    furo,
-    tenpai,
-    multiWinners,
-  ]);
+  const currentEditingRound: RoundRecord = useMemo(
+    () => buildEditedRoundRecord(roundHistory[safeIdx], form),
+    [roundHistory, safeIdx, form]
+  );
 
-  // 純粋ドメイン層による再計算プレビュー（最新局終了時の持ち点差分）
+  // 純粋ドメイン層による再計算プレビュー（最新局終了時の持ち点差分およびゼロサム検算）
   const preview = useMemo(() => {
     if (!isOpen || roundHistory.length === 0) return null;
     const initScore = getInitScore(ruleConfig);
 
-    // 修正反映後の仮履歴
     const tempHistory = [...roundHistory];
-    tempHistory[selectedIdx] = currentEditingRound;
+    tempHistory[safeIdx] = currentEditingRound;
 
-    const recalculatedDetails = computeAllRoundsDetails(
+    const recalculatedSnapshot = recalculateState(
       players,
       initScore,
       ruleConfig,
       tempHistory
     );
-    const newLastScores =
-      recalculatedDetails.length > 0
-        ? recalculatedDetails[recalculatedDetails.length - 1].scoresAfter
-        : Object.fromEntries(players.map((p) => [p, initScore]));
-
-    const targetDetail = recalculatedDetails[selectedIdx];
+    const newLastScores = recalculatedSnapshot.scores;
+    const zeroSum = checkPreviewZeroSum(
+      newLastScores,
+      recalculatedSnapshot.riichiStick,
+      players.length,
+      ruleConfig
+    );
 
     return {
       originalLastScores,
       newLastScores,
-      targetDetail,
+      zeroSum,
     };
-  }, [isOpen, players, ruleConfig, roundHistory, selectedIdx, currentEditingRound, originalLastScores]);
+  }, [isOpen, players, ruleConfig, roundHistory, safeIdx, currentEditingRound, originalLastScores]);
+
+  const handleToggleRiichi = (p: string) => {
+    setForm((prev) => {
+      const isR = prev.riichi.includes(p);
+      const nextRiichi = isR
+        ? prev.riichi.filter((x) => x !== p)
+        : [...prev.riichi, p];
+      const nextFuro = isR ? prev.furo : prev.furo.filter((x) => x !== p);
+      const nextTenpai =
+        !isR && prev.winType === 'ryukyoku'
+          ? Array.from(new Set([...prev.tenpai, p]))
+          : prev.tenpai;
+      return {
+        ...prev,
+        riichi: nextRiichi,
+        furo: nextFuro,
+        tenpai: nextTenpai,
+      };
+    });
+  };
+
+  const handleToggleFuro = (p: string) => {
+    setForm((prev) => {
+      const isF = prev.furo.includes(p);
+      const nextFuro = isF ? prev.furo.filter((x) => x !== p) : [...prev.furo, p];
+      const nextRiichi = isF ? prev.riichi : prev.riichi.filter((x) => x !== p);
+      return {
+        ...prev,
+        furo: nextFuro,
+        riichi: nextRiichi,
+      };
+    });
+  };
 
   const handleSubmit = async () => {
     if (isSubmitting) return;
 
-    // バリデーション
-    if (winType === 'ron') {
-      if (!winner) {
-        alert('和了者を選択してください');
-        return;
-      }
-      if (!loser) {
-        alert('放銃者を選択してください');
-        return;
-      }
-      if (winner === loser) {
-        alert('和了者と放銃者を同一人物にすることはできません');
-        return;
-      }
-    } else if (winType === 'tsumo') {
-      if (!winner) {
-        alert('和了者を選択してください');
-        return;
-      }
-    } else if (winType === 'multi_ron') {
-      if (!loser) {
-        alert('放銃者を選択してください');
-        return;
-      }
-      if (multiWinners.length < 2) {
-        alert('ダブロンの和了者を2名以上選択してください');
-        return;
-      }
-      if (multiWinners.some((mw) => mw.winner === loser)) {
-        alert('和了者に放銃者が含まれています');
-        return;
-      }
-    } else if (winType === 'chombo') {
-      if (!winner) {
-        alert('チョンボ対象者を選択してください');
-        return;
-      }
+    const validation = validateEditedRound(currentEditingRound);
+    if (!validation.valid) {
+      alert(validation.error);
+      return;
     }
 
     try {
       setIsSubmitting(true);
-      const ok = await onSave(selectedIdx, currentEditingRound);
+      const ok = await onSave(safeIdx, currentEditingRound);
       if (ok) {
-        handleClose();
+        onClose();
       }
     } finally {
       setIsSubmitting(false);
@@ -234,6 +165,13 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
   };
 
   if (!isOpen) return null;
+
+  const chomboDescription =
+    ruleConfig.detail?.chombo_rule === 'pt_penalty'
+      ? `終局時 -${ruleConfig.detail?.chombo_pt ?? 20}pt 減点`
+      : ruleConfig.detail?.chombo_rule === 'agari_hoki'
+      ? 'アガリ放棄（点数移動なし）'
+      : '満貫払いを実行';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
@@ -243,7 +181,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleClose}
+              onClick={onClose}
               className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 font-bold py-1 px-2 rounded-lg bg-neutral-800 hover:bg-neutral-750 transition-colors"
             >
               &larr; 戻る
@@ -257,7 +195,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={onClose}
             className="text-neutral-400 hover:text-white text-xl font-bold p-1 leading-none"
           >
             &times;
@@ -276,8 +214,8 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                 修正する局を選択
               </label>
               <select
-                value={selectedIdx}
-                onChange={(e) => setSelectedIdx(Number(e.target.value))}
+                value={safeIdx}
+                onChange={(e) => handleSelectRound(Number(e.target.value))}
                 className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-3 py-2.5 text-xs text-neutral-100 font-bold focus:outline-none focus:border-amber-400"
               >
                 {roundHistory.map((r, i) => {
@@ -290,6 +228,8 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                       ? 'ダブロン'
                       : r.win_type === 'ryukyoku'
                       ? '流局'
+                      : r.win_type === 'mid_ryukyoku'
+                      ? '途中流局'
                       : r.win_type === 'chombo'
                       ? 'チョンボ'
                       : '局終了';
@@ -323,20 +263,35 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                     key={item.type}
                     type="button"
                     onClick={() => {
-                      setWinType(item.type);
-                      if (item.type === 'ryukyoku') {
-                        setTenpai((prev) => Array.from(new Set([...prev, ...riichi])));
-                      } else if (item.type === 'multi_ron' && multiWinners.length === 0) {
-                        const w1 = winner || players[0];
-                        const w2 = players.find((p) => p !== w1 && p !== loser) || players[1];
-                        setMultiWinners([
-                          { winner: w1, total: score || 8000, han: 4, fu: 30 },
-                          { winner: w2, total: 8000, han: 4, fu: 30 },
-                        ]);
-                      }
+                      setForm((prev) => {
+                        if (item.type === 'ryukyoku') {
+                          return {
+                            ...prev,
+                            winType: 'ryukyoku',
+                            tenpai: Array.from(new Set([...prev.tenpai, ...prev.riichi])),
+                          };
+                        }
+                        if (item.type === 'multi_ron' && prev.multiWinners.length === 0) {
+                          const w1 = prev.winner || players[0];
+                          const w2 =
+                            players.find((p) => p !== w1 && p !== prev.loser) || players[1];
+                          return {
+                            ...prev,
+                            winType: 'multi_ron',
+                            multiWinners: [
+                              { winner: w1, total: prev.score || 8000, han: null, fu: null },
+                              { winner: w2, total: 8000, han: null, fu: null },
+                            ],
+                          };
+                        }
+                        return {
+                          ...prev,
+                          winType: item.type,
+                        };
+                      });
                     }}
                     className={`py-2 rounded-lg text-xs font-bold transition-colors ${
-                      winType === item.type
+                      form.winType === item.type
                         ? 'bg-amber-500 text-black shadow'
                         : 'bg-neutral-800 hover:bg-neutral-750 text-neutral-300 border border-neutral-700'
                     }`}
@@ -348,7 +303,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
             </div>
 
             {/* 3. 種別ごとの詳細入力 */}
-            {winType === 'ron' && (
+            {form.winType === 'ron' && (
               <div className="flex flex-col gap-3 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
                 <div>
                   <span className="text-xs font-bold text-neutral-400 block mb-1">
@@ -359,9 +314,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                       <button
                         key={p}
                         type="button"
-                        onClick={() => setWinner(p)}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            winner: p,
+                            loser: prev.loser === p ? null : prev.loser,
+                          }))
+                        }
                         className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
-                          winner === p
+                          form.winner === p
                             ? 'bg-rose-600 text-white border-rose-500'
                             : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border-neutral-750'
                         }`}
@@ -381,12 +342,12 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                       <button
                         key={p}
                         type="button"
-                        onClick={() => setLoser(p)}
-                        disabled={winner === p}
+                        onClick={() => setForm((prev) => ({ ...prev, loser: p }))}
+                        disabled={form.winner === p}
                         className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
-                          winner === p
+                          form.winner === p
                             ? 'opacity-30 border-neutral-800 cursor-not-allowed bg-neutral-900 text-neutral-600'
-                            : loser === p
+                            : form.loser === p
                             ? 'bg-indigo-600 text-white border-indigo-500'
                             : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border-neutral-750'
                         }`}
@@ -399,16 +360,16 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
 
                 <div>
                   <span className="text-xs font-bold text-neutral-400 block mb-1">
-                    手役素点 (本場・供託除く): {score.toLocaleString()}点
+                    手役素点 (本場・供託除く): {form.score.toLocaleString()}点
                   </span>
                   <div className="flex flex-wrap gap-1 mb-2">
                     {SCORE_PRESETS.map((pt) => (
                       <button
                         key={pt}
                         type="button"
-                        onClick={() => setScore(pt)}
+                        onClick={() => setForm((prev) => ({ ...prev, score: pt }))}
                         className={`px-2 py-1 rounded text-[11px] font-mono font-bold border ${
-                          score === pt
+                          form.score === pt
                             ? 'bg-amber-400 text-black border-amber-300'
                             : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
                         }`}
@@ -420,8 +381,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                   <input
                     type="number"
                     step={100}
-                    value={score}
-                    onChange={(e) => setScore(Number(e.target.value))}
+                    value={form.score}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const val = raw === '' ? 0 : Number(raw);
+                      setForm((prev) => ({
+                        ...prev,
+                        score: Number.isFinite(val) ? val : 0,
+                      }));
+                    }}
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono"
                     placeholder="直接点数を入力"
                   />
@@ -429,7 +397,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               </div>
             )}
 
-            {winType === 'tsumo' && (
+            {form.winType === 'tsumo' && (
               <div className="flex flex-col gap-3 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
                 <div>
                   <span className="text-xs font-bold text-neutral-400 block mb-1">
@@ -440,9 +408,9 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                       <button
                         key={p}
                         type="button"
-                        onClick={() => setWinner(p)}
+                        onClick={() => setForm((prev) => ({ ...prev, winner: p }))}
                         className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
-                          winner === p
+                          form.winner === p
                             ? 'bg-rose-600 text-white border-rose-500'
                             : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border-neutral-750'
                         }`}
@@ -455,16 +423,16 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
 
                 <div>
                   <span className="text-xs font-bold text-neutral-400 block mb-1">
-                    手役素点 (本場除く): {score.toLocaleString()}点
+                    手役素点 (本場除く): {form.score.toLocaleString()}点
                   </span>
                   <div className="flex flex-wrap gap-1 mb-2">
                     {SCORE_PRESETS.map((pt) => (
                       <button
                         key={pt}
                         type="button"
-                        onClick={() => setScore(pt)}
+                        onClick={() => setForm((prev) => ({ ...prev, score: pt }))}
                         className={`px-2 py-1 rounded text-[11px] font-mono font-bold border ${
-                          score === pt
+                          form.score === pt
                             ? 'bg-amber-400 text-black border-amber-300'
                             : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:bg-neutral-800'
                         }`}
@@ -476,8 +444,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                   <input
                     type="number"
                     step={100}
-                    value={score}
-                    onChange={(e) => setScore(Number(e.target.value))}
+                    value={form.score}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const val = raw === '' ? 0 : Number(raw);
+                      setForm((prev) => ({
+                        ...prev,
+                        score: Number.isFinite(val) ? val : 0,
+                      }));
+                    }}
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono"
                     placeholder="直接点数を入力"
                   />
@@ -485,7 +460,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               </div>
             )}
 
-            {winType === 'multi_ron' && (
+            {form.winType === 'multi_ron' && (
               <div className="flex flex-col gap-3 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
                 <div>
                   <span className="text-xs font-bold text-neutral-400 block mb-1">
@@ -496,12 +471,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                       <button
                         key={p}
                         type="button"
-                        onClick={() => {
-                          setLoser(p);
-                          setMultiWinners((prev) => prev.filter((w) => w.winner !== p));
-                        }}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            loser: p,
+                            multiWinners: prev.multiWinners.filter((w) => w.winner !== p),
+                          }))
+                        }
                         className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
-                          loser === p
+                          form.loser === p
                             ? 'bg-indigo-600 text-white border-indigo-500'
                             : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border-neutral-750'
                         }`}
@@ -518,9 +496,9 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                   </span>
                   <div className="flex flex-col gap-2">
                     {players
-                      .filter((p) => p !== loser)
+                      .filter((p) => p !== form.loser)
                       .map((p) => {
-                        const currentWin = multiWinners.find((w) => w.winner === p);
+                        const currentWin = form.multiWinners.find((w) => w.winner === p);
                         const isSelected = Boolean(currentWin);
                         return (
                           <div
@@ -537,16 +515,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setMultiWinners((prev) => [
-                                        ...prev,
-                                        { winner: p, total: 8000, han: 4, fu: 30 },
-                                      ]);
-                                    } else {
-                                      setMultiWinners((prev) =>
-                                        prev.filter((w) => w.winner !== p)
-                                      );
-                                    }
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      multiWinners: e.target.checked
+                                        ? [
+                                            ...prev.multiWinners,
+                                            { winner: p, total: 8000, han: null, fu: null },
+                                          ]
+                                        : prev.multiWinners.filter((w) => w.winner !== p),
+                                    }));
                                   }}
                                   className="w-4 h-4 rounded text-amber-500"
                                 />
@@ -554,7 +531,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                               </label>
                               {isSelected && (
                                 <span className="text-xs font-mono text-amber-400">
-                                  {currentWin?.total.toLocaleString()}点
+                                  {(currentWin?.total ?? 0).toLocaleString()}点
                                 </span>
                               )}
                             </div>
@@ -564,14 +541,17 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                                 <input
                                   type="number"
                                   step={100}
-                                  value={currentWin?.total || 8000}
+                                  value={currentWin?.total ?? 0}
                                   onChange={(e) => {
-                                    const val = Number(e.target.value);
-                                    setMultiWinners((prev) =>
-                                      prev.map((w) =>
-                                        w.winner === p ? { ...w, total: val } : w
-                                      )
-                                    );
+                                    const raw = e.target.value;
+                                    const val = raw === '' ? 0 : Number(raw);
+                                    const safeVal = Number.isFinite(val) ? val : 0;
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      multiWinners: prev.multiWinners.map((w) =>
+                                        w.winner === p ? { ...w, total: safeVal } : w
+                                      ),
+                                    }));
                                   }}
                                   className="w-28 bg-neutral-950 border border-neutral-700 rounded px-2 py-1 text-xs text-white font-mono"
                                 />
@@ -581,11 +561,12 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                                       key={preset}
                                       type="button"
                                       onClick={() =>
-                                        setMultiWinners((prev) =>
-                                          prev.map((w) =>
+                                        setForm((prev) => ({
+                                          ...prev,
+                                          multiWinners: prev.multiWinners.map((w) =>
                                             w.winner === p ? { ...w, total: preset } : w
-                                          )
-                                        )
+                                          ),
+                                        }))
                                       }
                                       className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
                                     >
@@ -603,15 +584,15 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               </div>
             )}
 
-            {winType === 'ryukyoku' && (
+            {form.winType === 'ryukyoku' && (
               <div className="flex flex-col gap-2 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
                 <span className="text-xs font-bold text-neutral-400 block mb-1">
                   テンパイ者（チェックした人にノーテン罰符を配分）
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {players.map((p) => {
-                    const isR = riichi.includes(p);
-                    const isT = isR || tenpai.includes(p);
+                    const isR = form.riichi.includes(p);
+                    const isT = isR || form.tenpai.includes(p);
                     return (
                       <button
                         key={p}
@@ -619,9 +600,12 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                         disabled={isR}
                         onClick={() =>
                           !isR &&
-                          setTenpai((prev) =>
-                            isT ? prev.filter((name) => name !== p) : [...prev, p]
-                          )
+                          setForm((prev) => ({
+                            ...prev,
+                            tenpai: isT
+                              ? prev.tenpai.filter((name) => name !== p)
+                              : [...prev.tenpai, p],
+                          }))
                         }
                         className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
                           isR
@@ -639,19 +623,19 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               </div>
             )}
 
-            {winType === 'chombo' && (
+            {form.winType === 'chombo' && (
               <div className="flex flex-col gap-2 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
                 <span className="text-xs font-bold text-neutral-400 block mb-1">
-                  チョンボ対象者（満貫払いを実行）
+                  チョンボ対象者（{chomboDescription}）
                 </span>
                 <div className="grid grid-cols-4 gap-1.5">
                   {players.map((p) => (
                     <button
                       key={p}
                       type="button"
-                      onClick={() => setWinner(p)}
+                      onClick={() => setForm((prev) => ({ ...prev, winner: p }))}
                       className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
-                        winner === p
+                        form.winner === p
                           ? 'bg-rose-600 text-white border-rose-500'
                           : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border-neutral-750'
                       }`}
@@ -663,70 +647,60 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               </div>
             )}
 
-            {/* 4. 当該局の宣言（立直・副露） */}
-            <div className="bg-neutral-950 p-3 rounded-xl border border-neutral-800 flex flex-col gap-2.5">
-              <div>
-                <span className="text-[11px] font-bold text-neutral-400 block mb-1">
-                  当該局のリーチ宣言者
-                </span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {players.map((p) => {
-                    const isR = riichi.includes(p);
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => {
-                          setRiichi((prev) => {
-                            const next = isR ? prev.filter((x) => x !== p) : [...prev, p];
-                            if (!isR && winType === 'ryukyoku') {
-                              setTenpai((t) => Array.from(new Set([...t, p])));
-                            }
-                            return next;
-                          });
-                        }}
-                        className={`py-1.5 rounded text-xs font-bold border ${
-                          isR
-                            ? 'bg-amber-500 text-black border-amber-400'
-                            : 'bg-neutral-900 text-neutral-500 border-neutral-800'
-                        }`}
-                      >
-                        {p} {isR && '立'}
-                      </button>
-                    );
-                  })}
+            {/* 4. 当該局の宣言（立直・副露: チョンボ時はノーカウントのため非表示） */}
+            {form.winType !== 'chombo' && (
+              <div className="bg-neutral-950 p-3 rounded-xl border border-neutral-800 flex flex-col gap-2.5">
+                <div>
+                  <span className="text-[11px] font-bold text-neutral-400 block mb-1">
+                    当該局のリーチ宣言者
+                  </span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {players.map((p) => {
+                      const isR = form.riichi.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => handleToggleRiichi(p)}
+                          className={`py-1.5 rounded text-xs font-bold border ${
+                            isR
+                              ? 'bg-amber-500 text-black border-amber-400'
+                              : 'bg-neutral-900 text-neutral-500 border-neutral-800'
+                          }`}
+                        >
+                          {p} {isR && '立'}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <span className="text-[11px] font-bold text-neutral-400 block mb-1">
-                  当該局の副露（ポン・チー・カン）宣言者
-                </span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {players.map((p) => {
-                    const isF = furo.includes(p);
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() =>
-                          setFuro((prev) =>
-                            isF ? prev.filter((x) => x !== p) : [...prev, p]
-                          )
-                        }
-                        className={`py-1.5 rounded text-xs font-bold border ${
-                          isF
-                            ? 'bg-cyan-600 text-white border-cyan-500'
-                            : 'bg-neutral-900 text-neutral-500 border-neutral-800'
-                        }`}
-                      >
-                        {p} {isF && '副'}
-                      </button>
-                    );
-                  })}
+                <div>
+                  <span className="text-[11px] font-bold text-neutral-400 block mb-1">
+                    当該局の副露（ポン・チー・カン）宣言者
+                  </span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {players.map((p) => {
+                      const isF = form.furo.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => handleToggleFuro(p)}
+                          className={`py-1.5 rounded text-xs font-bold border ${
+                            isF
+                              ? 'bg-cyan-600 text-white border-cyan-500'
+                              : 'bg-neutral-900 text-neutral-500 border-neutral-800'
+                          }`}
+                        >
+                          {p} {isF && '副'}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* 5. 再計算差分プレビュー（最重要） */}
             {preview && (
@@ -735,8 +709,16 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
                   <span className="text-xs font-bold text-amber-400">
                     最新スコアへの影響（全体再計算プレビュー）
                   </span>
-                  <span className="text-[10px] font-mono text-neutral-500">
-                    ゼロサム検算OK
+                  <span
+                    className={`text-[10px] font-mono ${
+                      preview.zeroSum.ok
+                        ? 'text-neutral-500'
+                        : 'text-rose-400 font-bold'
+                    }`}
+                  >
+                    {preview.zeroSum.ok
+                      ? 'ゼロサム検算OK'
+                      : `ゼロサム不一致 (${preview.zeroSum.totalScore.toLocaleString()}点)`}
                   </span>
                 </div>
 
@@ -794,7 +776,7 @@ export const RoundEditModal: React.FC<RoundEditModalProps> = ({
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={handleClose}
+                onClick={onClose}
                 className="w-full py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 text-neutral-300 font-bold text-xs transition-colors"
               >
                 キャンセル

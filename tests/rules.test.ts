@@ -486,6 +486,106 @@ describe('rules: checkGameEnd (対局終了・トビ・サドンデス判定)', 
     expect(resEnd).not.toBeNull();
     expect(resEnd).toContain('サドンデス終了');
   });
+
+  it('オーラス同点トップ時に起家優先2位の親ではアガリやめ・テンパイやめが発動せず、起家が同点1位のときは発動する', () => {
+    // 東家P1と北家P4(親)が31000点同点 -> 起家優先で1位はP1のため親P4はアガリやめ不可
+    const tiedScores = { P1: 31000, P2: 20000, P3: 18000, P4: 31000 };
+    const nan4Win: RoundRecord[] = [
+      {
+        kyoku_name: '南4局',
+        winner: 'P4',
+        loser: 'P3',
+        win_type: 'ron',
+        score: 3900,
+        riichi: [],
+      },
+    ];
+    expect(checkGameEnd(tiedScores, 7, players, baseRule, nan4Win)).toBeNull();
+
+    const nan4Tenpai: RoundRecord[] = [
+      {
+        kyoku_name: '南4局',
+        winner: null,
+        loser: null,
+        win_type: 'ryukyoku',
+        score: 0,
+        riichi: [],
+        tenpai: ['P4'],
+      },
+    ];
+    expect(checkGameEnd(tiedScores, 7, players, baseRule, nan4Tenpai)).toBeNull();
+
+    // 起家P1が西1局(親P1)で他家と同点トップなら起家優先1位なのでアガリやめ発動
+    const west1Tied = { P1: 31000, P2: 31000, P3: 20000, P4: 18000 };
+    const west1Win: RoundRecord[] = [
+      {
+        kyoku_name: '西1局',
+        winner: 'P1',
+        loser: 'P3',
+        win_type: 'ron',
+        score: 3900,
+        riichi: [],
+      },
+    ];
+    expect(checkGameEnd(west1Tied, 8, players, baseRule, west1Win)).toBe('アガリやめ（親トップ）');
+  });
+
+  it('tenpai_yame: "none" でテンパイやめ不発動、sudden_death: "none" で延長なし終了になること', () => {
+    const noTenpaiYameRule: RuleConfig = {
+      basic: { game_length: 'hanchan', return_score: 30000 },
+      detail: { tenpai_yame: 'none', west_extension: 'under_30000' },
+    };
+    const scoresDealerTop = { P1: 20000, P2: 20000, P3: 20000, P4: 40000 };
+    const nan4Tenpai: RoundRecord[] = [
+      {
+        kyoku_name: '南4局',
+        winner: null,
+        loser: null,
+        win_type: 'ryukyoku',
+        score: 0,
+        riichi: [],
+        tenpai: ['P4'],
+      },
+    ];
+    expect(checkGameEnd(scoresDealerTop, 7, players, noTenpaiYameRule, nan4Tenpai)).toBeNull();
+
+    const suddenDeathNoneRule: RuleConfig = {
+      basic: { game_length: 'hanchan', return_score: 30000 },
+      detail: { sudden_death: 'none' },
+    };
+    const sub30kScores = { P1: 29000, P2: 27000, P3: 24000, P4: 20000 };
+    expect(checkGameEnd(sub30kScores, 8, players, suddenDeathNoneRule)).toBe('南4局終了');
+  });
+
+  it('mid_ryukyoku で DB復元等により ryukyoku_type 未指定でも detail.kyushu の親流れ/連荘設定が反映されること', () => {
+    const restoredMidRound: RoundRecord[] = [
+      {
+        kyoku_name: '東1局',
+        winner: null,
+        loser: null,
+        win_type: 'mid_ryukyoku',
+        score: 0,
+        riichi: [],
+      },
+    ];
+    const sRyukyoku = recalculateState(
+      players,
+      25000,
+      { detail: { kyushu: 'ryukyoku' } },
+      restoredMidRound
+    );
+    expect(sRyukyoku.roundIdx).toBe(1);
+    expect(sRyukyoku.honba).toBe(1);
+
+    const sRenchan = recalculateState(
+      players,
+      25000,
+      { detail: { kyushu: 'renchan' } },
+      restoredMidRound
+    );
+    expect(sRenchan.roundIdx).toBe(0);
+    expect(sRenchan.honba).toBe(1);
+  });
 });
 
 describe('rules: calculateGameSettlement (終局時精算・順位・ウマオカ・ゼロサム検算)', () => {

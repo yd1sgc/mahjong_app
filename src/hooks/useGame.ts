@@ -86,33 +86,33 @@ export function useGame(gameId: string) {
     };
   }, [baseState, players, ruleConfig, riichiDeclared, furoDeclared]);
 
-  // 4. 終局判定および精算計算の導出
+  // 4. 終局判定および精算計算の導出（未確定の局中リーチを除外した確定済み baseState 基準）
   const gameEndReason = useMemo(() => {
-    if (!gameState) return null;
+    if (!baseState) return null;
     return checkGameEnd(
-      gameState.scores,
-      gameState.roundIdx,
+      baseState.scores,
+      baseState.roundIdx,
       players,
       ruleConfig,
-      gameState.roundHistory
+      baseState.roundHistory
     );
-  }, [gameState, players, ruleConfig]);
+  }, [baseState, players, ruleConfig]);
 
   const settlement = useMemo(() => {
-    if (!gameState) return null;
+    if (!baseState) return null;
     const lastRound =
-      gameState.roundHistory.length > 0
-        ? gameState.roundHistory[gameState.roundHistory.length - 1]
+      baseState.roundHistory.length > 0
+        ? baseState.roundHistory[baseState.roundHistory.length - 1]
         : undefined;
     return calculateGameSettlement(
       players,
-      gameState.scores,
+      baseState.scores,
       ruleConfig,
-      gameState.riichiStick,
+      baseState.riichiStick,
       lastRound,
-      gameState.roundHistory
+      baseState.roundHistory
     );
-  }, [gameState, players, ruleConfig]);
+  }, [baseState, players, ruleConfig]);
 
   // 5. アクション操作（RPC・フォールバック対応）サブフック
   const {

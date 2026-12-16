@@ -59,4 +59,23 @@ describe('Yakuman candidates and score calculation', () => {
     expect(oyaTsumo.total).toBe(96000);
     expect(oyaTsumo.nonDealerPay).toBe(32000);
   });
+
+  it('calculates triple and quadruple yakuman scores without clamping to double yakuman', () => {
+    // 3倍役満 (39翻): 子96,000 / 親144,000
+    expect(calculateScore(39, 30, false, false).total).toBe(96000);
+    expect(calculateScore(39, 30, true, false).total).toBe(144000);
+
+    const koTripleTsumo = calculateScore(39, 30, false, true);
+    expect(koTripleTsumo.total).toBe(96000);
+    expect(koTripleTsumo.nonDealerPay).toBe(24000);
+    expect(koTripleTsumo.dealerPay).toBe(48000);
+
+    const oyaTripleTsumo = calculateScore(39, 30, true, true);
+    expect(oyaTripleTsumo.total).toBe(144000);
+    expect(oyaTripleTsumo.nonDealerPay).toBe(48000);
+
+    // 4倍役満 (52翻): 子128,000 / 親192,000
+    expect(calculateScore(52, 30, false, false).total).toBe(128000);
+    expect(calculateScore(52, 30, true, false).total).toBe(192000);
+  });
 });

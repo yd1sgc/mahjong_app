@@ -42,6 +42,13 @@ export interface MemberValidationResult extends ValidationResult {
 }
 
 /**
+ * 配給原点・返し点から期待されるオカ込みウマの合計値を算出する純粋関数
+ */
+export function calcExpectedUmaSum(initScore: number, returnScore: number): number {
+  return Math.round((((returnScore - initScore) * 4) / 1000) * 10) / 10;
+}
+
+/**
  * 対局ルール設定の入力バリデーション
  */
 export function validateRuleInput(data: RuleInputData): ValidationResult {
@@ -59,8 +66,24 @@ export function validateRuleInput(data: RuleInputData): ValidationResult {
     return { valid: false, error: `ルール名は${MAX_RULE_NAME_LENGTH}文字以内で入力してください` };
   }
 
-  if (typeof data.initScore !== 'number' || typeof data.returnScore !== 'number') {
-    return { valid: false, error: '配給原点および返し点は数値である必要があります' };
+  if (
+    typeof data.initScore !== 'number' ||
+    !Number.isFinite(data.initScore) ||
+    typeof data.returnScore !== 'number' ||
+    !Number.isFinite(data.returnScore)
+  ) {
+    return { valid: false, error: '配給原点および返し点は有効な数値である必要があります' };
+  }
+
+  if (
+    !Number.isInteger(data.initScore) ||
+    data.initScore <= 0 ||
+    data.initScore % 100 !== 0 ||
+    !Number.isInteger(data.returnScore) ||
+    data.returnScore <= 0 ||
+    data.returnScore % 100 !== 0
+  ) {
+    return { valid: false, error: '配給原点および返し点は100点単位の正の整数である必要があります' };
   }
 
   if (data.initScore > data.returnScore) {
@@ -71,9 +94,22 @@ export function validateRuleInput(data: RuleInputData): ValidationResult {
     return { valid: false, error: 'ウマは4名分の数値を指定してください' };
   }
 
-  const umaSum = data.uma.reduce((sum, val) => sum + (Number(val) || 0), 0);
-  if (Math.abs(umaSum) > 0.0001) {
-    return { valid: false, error: `ウマの合計は0である必要があります（現在: ${umaSum > 0 ? '+' : ''}${umaSum}）` };
+  if (data.uma.some((val) => typeof val !== 'number' || !Number.isFinite(val))) {
+    return { valid: false, error: 'ウマは4名分すべて有効な数値である必要があります' };
+  }
+
+  const umaSum = Math.round(data.uma.reduce((sum, val) => sum + val, 0) * 10) / 10;
+  const expectedUmaSum = calcExpectedUmaSum(data.initScore, data.returnScore);
+  if (Math.abs(umaSum - expectedUmaSum) > 0.0001) {
+    const currentStr = `${umaSum > 0 ? '+' : ''}${umaSum}`;
+    if (expectedUmaSum === 0) {
+      return { valid: false, error: `ウマの合計は0である必要があります（現在: ${currentStr}）` };
+    }
+    const expectedStr = `${expectedUmaSum > 0 ? '+' : ''}${expectedUmaSum}`;
+    return {
+      valid: false,
+      error: `ウマの合計はオカ分（${expectedStr}）と一致する必要があります（現在: ${currentStr}）`,
+    };
   }
 
   return { valid: true };

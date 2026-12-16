@@ -53,8 +53,8 @@ export function mapDbRoundsToRecords(
               winner: memberNameById.get(ws.member_id) || '',
               points_data: {
                 total: ws.base_point,
-                han: ws.han || 1,
-                fu: ws.fu || 30,
+                han: ws.han ?? null,
+                fu: ws.fu ?? null,
                 ...(yakumanNames ? { yakuman_names: yakumanNames } : {}),
               },
             };

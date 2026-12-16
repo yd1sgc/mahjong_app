@@ -150,7 +150,11 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
       };
     }
 
-    await executeCommit(record, han, fu);
+    if (winType === 'ron' || winType === 'tsumo') {
+      await executeCommit(record, han, fu);
+    } else {
+      await executeCommit(record);
+    }
   };
 
   // 荒廃流局（通常流局）確定処理

@@ -777,4 +777,49 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       expect(visible.map((g) => g.game_id)).toEqual(['prev-year', 'curr-year']);
     });
   });
+
+  describe('7. チョンボ局の詳細成績・残供託集計からの除外', () => {
+    it('result_type === "chombo"（旧データ形式の is_winner: 1 含む）が和了・放銃・局数・残供託に影響しないこと', () => {
+      const roundsWithChombo: RoundData[] = [
+        {
+          round_id: 'r1',
+          game_id: 'g1',
+          round_index: 0,
+          kyoku_name: '東1局',
+          honba: 0,
+          result_type: 'ryukyoku',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 500, base_point: 0, honba_point: 0, kyotaku_point: -1000, penalty_point: 1500, is_winner: 0, is_loser: 0, is_riichi: 1, is_furo: 0, is_tenpai: 1 },
+            { seat: 2, member_id: 'm2', score_delta: 1500, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 1500, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 1 },
+            { seat: 3, member_id: 'm3', score_delta: -1500, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: -1500, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -1500, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: -1500, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        {
+          round_id: 'r2',
+          game_id: 'g1',
+          round_index: 1,
+          kyoku_name: '東1局',
+          honba: 1,
+          result_type: 'chombo',
+          seats: [
+            // 旧データ形式（チョンボ者が is_winner: 1, base_point: 0）を再現
+            { seat: 1, member_id: 'm1', score_delta: -8000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: -8000, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 4000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 4000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: 2000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 2000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: 2000, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 2000, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+      ];
+
+      const { roundStats } = calculateRoundStats([mockGames[0]], roundsWithChombo);
+      const pA = roundStats.find((s) => s.name === 'PlayerA')!;
+
+      // チョンボ局はノーカウントのため局数は東1局の1局のみ、和了・放銃は0、r1の残供託1000点もトップP1(PlayerA)へ相殺回収(0点)される
+      expect(pA.kyokuCount).toBe(1);
+      expect(pA.agariRate).toBe(0);
+      expect(pA.houjuRate).toBe(0);
+      expect(pA.kyotakuPoint).toBe(0);
+    });
+  });
 });

@@ -3,6 +3,7 @@ import {
   validateRuleInput,
   validateMemberInput,
   validateGroupInput,
+  calcExpectedUmaSum,
   MAX_MEMBER_NAME_LENGTH,
   MAX_GROUP_NAME_LENGTH,
   MAX_RULE_NAME_LENGTH,
@@ -10,38 +11,111 @@ import {
 
 describe('Layer 3: ルール・メンバー管理バリデーション検証 (management.test.ts)', () => {
   describe('1. validateRuleInput (ルール設定の整合性検証)', () => {
-    it('正常系: ウマ合計が0かつ返し点≧配給原点の場合に通過すること', () => {
-      // Mリーグルール: 25000点持ち30000点返し、ウマ [50, 10, -10, -30] (※オカ20含め+50/+10/-10/-30でウマ合計+20ではなくウマ自体は[30, 10, -10, -30]で合計0)
-      const res = validateRuleInput({
+    it('正常系: オカ込みウマ合計と返し点・配給原点差が一致する場合に通過すること', () => {
+      // 25000点持ち30000点返し（オカ+20）: ウマ [50, 10, -10, -30] (合計 +20)
+      const resOka = validateRuleInput({
         name: 'Mリーグ公式',
+        initScore: 25000,
+        returnScore: 30000,
+        uma: [50, 10, -10, -30],
+      });
+      expect(resOka.valid).toBe(true);
+      expect(resOka.error).toBeUndefined();
+
+      // 30000点持ち30000点返し（オカなし）: ウマ [30, 10, -10, -30] (合計 0)
+      const resNoOka = validateRuleInput({
+        name: '最高位戦公式',
+        initScore: 30000,
+        returnScore: 30000,
+        uma: [30, 10, -10, -30],
+      });
+      expect(resNoOka.valid).toBe(true);
+      expect(resNoOka.error).toBeUndefined();
+    });
+
+    it('calcExpectedUmaSum がオカ分を正確に算出すること', () => {
+      expect(calcExpectedUmaSum(25000, 30000)).toBe(20);
+      expect(calcExpectedUmaSum(30000, 30000)).toBe(0);
+      expect(calcExpectedUmaSum(25000, 25000)).toBe(0);
+    });
+
+    it('異常系: ウマの合計がオカ分（25000/30000なら+20、30000/30000なら0）と一致しない場合、保存を拒絶すること', () => {
+      // 25000/30000 でウマ合計 0（オカ+20不足）
+      const resOkaMismatch = validateRuleInput({
+        name: '不正ルールOka',
         initScore: 25000,
         returnScore: 30000,
         uma: [30, 10, -10, -30],
       });
-      expect(res.valid).toBe(true);
-      expect(res.error).toBeUndefined();
-    });
+      expect(resOkaMismatch.valid).toBe(false);
+      expect(resOkaMismatch.error).toContain('ウマの合計はオカ分（+20）と一致する必要があります');
 
-    it('異常系: ウマの合計が0にならない場合（非ゼロ和）、保存を拒絶すること', () => {
-      // ウマ合計が +10 の不正設定
+      // 30000/30000 でウマ合計 +10
       const resPositive = validateRuleInput({
         name: '不正ルール1',
-        initScore: 25000,
+        initScore: 30000,
         returnScore: 30000,
         uma: [30, 10, -10, -20],
       });
       expect(resPositive.valid).toBe(false);
       expect(resPositive.error).toContain('ウマの合計は0である必要があります');
 
-      // ウマ合計が -10 の不正設定
+      // 30000/30000 でウマ合計 -10
       const resNegative = validateRuleInput({
         name: '不正ルール2',
-        initScore: 25000,
+        initScore: 30000,
         returnScore: 30000,
         uma: [20, 10, -10, -30],
       });
       expect(resNegative.valid).toBe(false);
       expect(resNegative.error).toContain('ウマの合計は0である必要があります');
+    });
+
+    it('異常系: NaN / Infinity / 負数 / 小数 / 非100点単位を拒絶すること', () => {
+      expect(
+        validateRuleInput({
+          name: 'NaN原点',
+          initScore: Number.NaN,
+          returnScore: 30000,
+          uma: [50, 10, -10, -30],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: 'Infinity返し点',
+          initScore: 25000,
+          returnScore: Number.POSITIVE_INFINITY,
+          uma: [50, 10, -10, -30],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: '負の原点',
+          initScore: -25000,
+          returnScore: 30000,
+          uma: [50, 10, -10, -30],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: '端数原点',
+          initScore: 25050,
+          returnScore: 30000,
+          uma: [50, 10, -10, -30],
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: 'NaNウマ',
+          initScore: 25000,
+          returnScore: 30000,
+          uma: [Number.NaN, 10, -10, -30],
+        }).valid
+      ).toBe(false);
     });
 
     it('異常系: 返し点 < 配給原点 の逆転設定を拒絶すること', () => {
@@ -92,7 +166,7 @@ describe('Layer 3: ルール・メンバー管理バリデーション検証 (ma
         name: '親族麻雀ルール（過去データ用）',
         initScore: 25000,
         returnScore: 30000,
-        uma: [10, 5, -5, -10],
+        uma: [50, 10, -10, -30],
       });
       expect(res15.valid).toBe(true);
 
@@ -101,7 +175,7 @@ describe('Layer 3: ルール・メンバー管理バリデーション検証 (ma
         name: '親族麻雀ルール（過去データ用）X',
         initScore: 25000,
         returnScore: 30000,
-        uma: [10, 5, -5, -10],
+        uma: [50, 10, -10, -30],
       });
       expect(res16.valid).toBe(false);
       expect(res16.error).toBe(`ルール名は${MAX_RULE_NAME_LENGTH}文字以内で入力してください`);

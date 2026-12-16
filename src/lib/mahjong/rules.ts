@@ -147,7 +147,7 @@ function applyRoundStep({
       const honbaEach = honba * Math.floor(honbaPt / 3);
       if (winner === dealer) {
         // 親ツモ: 子3名が均等に支払い
-        const each = Math.floor(score / 3) + honbaEach;
+        const each = roundUp100(score / 3) + honbaEach;
         for (const p of players) {
           if (p !== winner) {
             nextScores[p] -= each;
@@ -273,14 +273,13 @@ function applyRoundStep({
     }
 
     case 'mid_ryukyoku': {
-      const ryukyokuType = round.ryukyoku_type || 'other';
-      dealerContinues = true;
-      if (
-        ryukyokuType !== 'other' &&
-        (detailCfg as Record<string, unknown>)[ryukyokuType] === 'ryukyoku'
-      ) {
-        dealerContinues = false;
-      }
+      const ryukyokuType = round.ryukyoku_type || 'kyushu';
+      const typeSetting =
+        ryukyokuType !== 'other'
+          ? (detailCfg as Record<string, unknown>)[ryukyokuType]
+          : undefined;
+      const effectiveSetting = typeSetting ?? detailCfg.kyushu;
+      dealerContinues = effectiveSetting !== 'ryukyoku';
       break;
     }
   }
@@ -429,13 +428,15 @@ export function checkGameEnd(
 
   const scoreValues = Object.values(scores);
   const topScore = Math.max(...scoreValues);
-  const topPlayers = Object.entries(scores)
-    .filter(([, s]) => s === topScore)
-    .map(([p]) => p);
+  const topPlayer =
+    players.find((p) => (scores[p] ?? -Infinity) === topScore) ??
+    Object.entries(scores).find(([, s]) => s === topScore)?.[0];
 
   const gameLength = basic.game_length ?? 'hanchan';
   const retScore = basic.return_score ?? 30000;
-  const westExt = detail.west_extension ?? 'under_30000';
+  const westExt =
+    detail.west_extension ??
+    (detail.sudden_death === 'none' ? 'none' : 'under_30000');
 
   // 最終局の基準インデックス（東風戦: 3 (東4局), 半荘戦: 7 (南4局)）
   const finalIdx = gameLength === 'tonpu' ? 3 : 7;
@@ -446,7 +447,7 @@ export function checkGameEnd(
   if (roundIdx >= finalIdx) {
     const dealer = players[roundIdx % players.length];
     if (topScore >= retScore || westExt === 'none' || westExt === 'fixed_nan4') {
-      if (topPlayers.includes(dealer)) {
+      if (topPlayer === dealer) {
         if (roundHistory.length > 0) {
           const lastRound = roundHistory[roundHistory.length - 1];
           if (lastRound.kyoku_name === getRoundName(roundIdx)) {
@@ -464,7 +465,7 @@ export function checkGameEnd(
                 return 'アガリやめ（親トップ）';
               }
             }
-            if (detail.tenpai_yame ?? true) {
+            if (detail.tenpai_yame !== false && detail.tenpai_yame !== 'none') {
               if (
                 lastRound.win_type === 'ryukyoku' &&
                 (lastRound.tenpai || []).includes(dealer)
@@ -591,8 +592,11 @@ export function calculateTobiBonus(
     return result;
   }
 
-  // トビ判定基準: zero_or_less の場合は <= 0, それ以外（under_zero / none）は < 0
+  // トビ判定基準: zero_or_less の場合は <= 0, none の場合は飛び賞なし, それ以外は < 0
   const tobiEnd = detailCfg.tobi_end ?? 'under_zero';
+  if (tobiEnd === 'none') {
+    return result;
+  }
   const isTobi = (score: number) =>
     tobiEnd === 'zero_or_less' ? score <= 0 : score < 0;
 
@@ -607,6 +611,10 @@ export function calculateTobiBonus(
   const winType = lastRound.win_type;
 
   for (const loser of tobiPlayers) {
+    if ((winType === 'ron' || winType === 'multi_ron') && lastRound.loser && loser !== lastRound.loser) {
+      continue;
+    }
+
     let recipients: string[] = [];
     let distributionMode: 'single' | 'split' = 'single';
 
@@ -637,7 +645,7 @@ export function calculateTobiBonus(
           if (closest) recipients = [closest];
         }
       }
-    } else if (winType === 'ryukyoku' || winType === 'mid_ryukyoku') {
+    } else if (winType === 'ryukyoku') {
       if (notenRule === 'none') {
         continue;
       } else if (notenRule === 'top') {
@@ -884,9 +892,9 @@ export function computeRoundSeatDetails({
       }
     } else if (winType === 'tsumo') {
       if (isWin) {
-        basePoint = score;
-        honbaPoint = startHonba * honbaPt;
+        honbaPoint = startHonba * Math.floor(honbaPt / 3) * 3;
         kyotakuPoint = totalKyotaku - (isRiichi ? riichiPt : 0);
+        basePoint = scoreDelta - honbaPoint - kyotakuPoint;
       } else {
         kyotakuPoint = isRiichi ? -riichiPt : 0;
         const honbaEach = -startHonba * Math.floor(honbaPt / 3);
@@ -931,7 +939,7 @@ export function computeRoundSeatDetails({
 
     let hanVal: number | null = null;
     let fuVal: number | null = null;
-    if (isWin) {
+    if (isWin && winType !== 'chombo') {
       if (winType === 'multi_ron') {
         const myWin = multiWins.find((w) => w.winner === p);
         hanVal = myWin?.points_data?.han ?? null;

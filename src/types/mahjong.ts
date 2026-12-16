@@ -137,8 +137,8 @@ export interface MultiWinDetail {
   winner: string;
   points_data: {
     total: number;
-    han?: number;
-    fu?: number;
+    han?: number | null;
+    fu?: number | null;
     yakuman_names?: string[];
   };
 }

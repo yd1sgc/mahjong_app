@@ -305,6 +305,7 @@ export function calculateRoundStats(
   for (const r of targetRounds) {
     const pmap = gPlayerNames.get(r.game_id);
     if (!pmap) continue;
+    if (r.result_type === 'chombo') continue;
 
     const isRyukyoku = r.result_type === 'ryukyoku';
     const isTsumo = r.result_type === 'tsumo';
@@ -432,6 +433,7 @@ export function calculateRoundStats(
 
     let riichiSticks = 0;
     for (const r of gRounds) {
+      if (r.result_type === 'chombo') continue;
       const riichiCount = r.seats.filter((s) => s.is_riichi === 1).length;
       riichiSticks += riichiCount;
 

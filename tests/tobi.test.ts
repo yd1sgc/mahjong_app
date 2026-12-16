@@ -279,6 +279,69 @@ describe('飛び賞（トビ賞）計算ロジックの単体テスト', () => {
         expect(result).toEqual({ PlayerA: 5, PlayerB: 5, PlayerC: 0, PlayerD: -10 });
       });
     });
+
+    describe('誤徴収防止ガード (tobi_end: none / mid_ryukyoku / ロン時非放銃者)', () => {
+      it('tobi_end: "none" の場合は tobi_pt > 0 でも飛び賞が全員0ptであること', () => {
+        const scores = { PlayerA: 45000, PlayerB: 30000, PlayerC: 27000, PlayerD: -2000 };
+        const ruleConfig: RuleConfig = {
+          detail: { tobi_end: 'none', tobi_pt: 10 },
+        };
+        const lastRound = createRound({
+          round_index: 7,
+          kyoku_name: '南4局',
+          win_type: 'ron',
+          winner: 'PlayerA',
+          loser: 'PlayerD',
+          score: 8000,
+        });
+        expect(calculateTobiBonus(players, scores, ruleConfig, lastRound)).toEqual({
+          PlayerA: 0,
+          PlayerB: 0,
+          PlayerC: 0,
+          PlayerD: 0,
+        });
+      });
+
+      it('mid_ryukyoku（途中流局）では tobi_noten_rule: "top" でも飛び賞が発生しないこと', () => {
+        const scores = { PlayerA: 45000, PlayerB: 30000, PlayerC: 27000, PlayerD: -2000 };
+        const ruleConfig: RuleConfig = {
+          detail: { tobi_end: 'under_zero', tobi_pt: 10, tobi_noten_rule: 'top' },
+        };
+        const lastRound = createRound({
+          round_index: 3,
+          kyoku_name: '東4局',
+          win_type: 'mid_ryukyoku',
+        });
+        expect(calculateTobiBonus(players, scores, ruleConfig, lastRound, 'PlayerA')).toEqual({
+          PlayerA: 0,
+          PlayerB: 0,
+          PlayerC: 0,
+          PlayerD: 0,
+        });
+      });
+
+      it('ロン和了時に放銃者以外の既存負点者からは飛び賞を徴収しないこと', () => {
+        // PlayerC が既に負点だが、放銃したのは PlayerD ではなく PlayerB（ただしBは非箱下）
+        const scores = { PlayerA: 45000, PlayerB: 28000, PlayerC: -1000, PlayerD: 28000 };
+        const ruleConfig: RuleConfig = {
+          detail: { tobi_end: 'under_zero', tobi_pt: 10 },
+        };
+        const lastRound = createRound({
+          round_index: 7,
+          kyoku_name: '南4局',
+          win_type: 'ron',
+          winner: 'PlayerA',
+          loser: 'PlayerB',
+          score: 8000,
+        });
+        expect(calculateTobiBonus(players, scores, ruleConfig, lastRound)).toEqual({
+          PlayerA: 0,
+          PlayerB: 0,
+          PlayerC: 0,
+          PlayerD: 0,
+        });
+      });
+    });
   });
 
   describe('calculateGameSettlement 統合精算テスト', () => {

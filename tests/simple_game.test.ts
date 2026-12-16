@@ -20,6 +20,9 @@ describe('Simple Game Settlement & Payload Logic', () => {
     expect(validateSimpleGameScores([40000, 30000, 20000, 10000])).toBe(true);
     expect(validateSimpleGameScores([40000, 30000, 20000, 9900])).toBe(false);
     expect(validateSimpleGameScores([40000, 30000, 20000, 10100])).toBe(false);
+    expect(validateSimpleGameScores([50000, 30000, 20000, Number.NaN])).toBe(false);
+    expect(validateSimpleGameScores([50000, 30000, 20000, Number.POSITIVE_INFINITY])).toBe(false);
+    expect(validateSimpleGameScores([25000.5, 24999.5, 25000, 25000])).toBe(false);
   });
 
   it('calculates settlement and builds correct game & participants payload', () => {
