@@ -15,6 +15,7 @@ interface ScoreBoardProps {
   ruleConfig?: RuleConfig;
   onRiichiClick?: (player: string) => void;
   onFuroClick?: (player: string) => void;
+  onRoundHeaderClick?: () => void;
   isRecorder?: boolean;
 }
 
@@ -26,6 +27,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
   ruleConfig,
   onRiichiClick,
   onFuroClick,
+  onRoundHeaderClick,
   isRecorder = false,
 }) => {
   const [diffTarget, setDiffTarget] = useState<string | null>(null);
@@ -48,41 +50,56 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
     setDiffTarget((prev) => (prev === player ? null : player));
   };
 
+  const roundHeaderContent = (
+    <div className="flex items-center gap-3">
+      {/* 局名（24px〜28px・白極太） */}
+      <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">
+        {roundName}
+      </span>
+
+      {/* ディバイダー（縦の仕切り線） */}
+      <div className="h-6 w-[1.5px] bg-neutral-700/80 rounded-full mx-0.5 shrink-0" />
+
+      {/* バッジ群（文字15px太字 ＋ 数字22px〜24px超極太） */}
+      <div className="flex items-center gap-2">
+        <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 leading-none shadow-sm">
+          <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
+            {gameState.honba}
+          </span>
+          <span className="text-sm sm:text-base font-black leading-none">
+            本場
+          </span>
+        </div>
+
+        <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 leading-none shadow-sm">
+          <span className="text-sm sm:text-base font-black leading-none">
+            供託
+          </span>
+          <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
+            {gameState.riichiStick}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="w-full flex flex-col gap-2 select-none">
       {/* 局情報ヘッダー */}
-      <div className="flex items-center justify-between bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 sm:py-3 shadow-md">
-        <div className="flex items-center gap-3">
-          {/* 局名（24px〜28px・白極太） */}
-          <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">
-            {roundName}
-          </span>
-
-          {/* ディバイダー（縦の仕切り線） */}
-          <div className="h-6 w-[1.5px] bg-neutral-700/80 rounded-full mx-0.5 shrink-0" />
-
-          {/* バッジ群（文字15px太字 ＋ 数字22px〜24px超極太） */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 leading-none shadow-sm">
-              <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
-                {gameState.honba}
-              </span>
-              <span className="text-sm sm:text-base font-black leading-none">
-                本場
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 leading-none shadow-sm">
-              <span className="text-sm sm:text-base font-black leading-none">
-                供託
-              </span>
-              <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
-                {gameState.riichiStick}
-              </span>
-            </div>
-          </div>
+      {onRoundHeaderClick ? (
+        <button
+          type="button"
+          onClick={onRoundHeaderClick}
+          aria-label="対局の流れ・履歴を表示"
+          className="w-full text-left flex items-center justify-between bg-neutral-900 hover:bg-neutral-850 active:scale-[0.99] transition-all border border-neutral-800 rounded-xl px-4 py-2.5 sm:py-3 shadow-md cursor-pointer touch-manipulation"
+        >
+          {roundHeaderContent}
+        </button>
+      ) : (
+        <div className="flex items-center justify-between bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 sm:py-3 shadow-md">
+          {roundHeaderContent}
         </div>
-      </div>
+      )}
 
       {/* 4名スコアボード (縦4行リスト) */}
       <div className="flex flex-col gap-1.5">

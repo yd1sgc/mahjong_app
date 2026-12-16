@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useGame } from '@/hooks/useGame';
@@ -17,6 +17,8 @@ import { RoundEditModal } from '@/components/RoundEditModal';
 import { PinTransferModal } from '@/components/PinTransferModal';
 import { Toast } from '@/components/Toast';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
+import { GameDetailModal } from '@/components/stats/GameDetailModal';
+import { GameData } from '@/lib/mahjong/statsCalc';
 import { WinType } from '@/types/mahjong';
 
 function GameContent() {
@@ -30,8 +32,10 @@ function GameContent() {
     error,
     game,
     players,
+    participants,
     ruleConfig,
     gameState,
+    detailRounds,
     settlement,
     isRecorder,
     gameEndReason,
@@ -56,6 +60,7 @@ function GameContent() {
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [settleModalOpen, setSettleModalOpen] = useState(false);
   const [ruleDetailOpen, setRuleDetailOpen] = useState(false);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{
     type: 'success' | 'error' | 'info';
@@ -77,6 +82,35 @@ function GameContent() {
     setModalWinType('chombo');
     setModalOpen(true);
   };
+
+  const detailGameData = useMemo<GameData | null>(() => {
+    if (!game) return null;
+    const isCompleted = game.status === 'completed';
+    const mappedParticipants = [...participants]
+      .sort((a, b) => a.seat - b.seat)
+      .map((p) => {
+        const settled = settlement?.find((s) => s.player === p.player_name_snapshot);
+        return {
+          seat: p.seat,
+          member_id: p.member_id,
+          name: p.player_name_snapshot || '不明',
+          final_score: isCompleted
+            ? p.final_score
+            : (settled?.finalScore ?? gameState?.scores[p.player_name_snapshot] ?? p.final_score),
+          rank: isCompleted ? p.rank : (settled?.rank ?? p.rank),
+          point: isCompleted ? Number(p.point) : (settled?.point ?? Number(p.point)),
+        };
+      });
+
+    return {
+      game_id: game.game_id,
+      played_at: game.played_at || '',
+      group_id: game.group_id,
+      rule_name: game.rule_name_snapshot || '対局',
+      rule_config: ruleConfig,
+      participants: mappedParticipants,
+    };
+  }, [game, participants, settlement, gameState, ruleConfig]);
 
   const handleCommitRoundWithToast = async (...args: Parameters<typeof commitRound>) => {
     const ok = await commitRound(...args);
@@ -284,6 +318,7 @@ function GameContent() {
             ruleConfig={ruleConfig}
             onRiichiClick={declareRiichi}
             onFuroClick={toggleFuro}
+            onRoundHeaderClick={() => setDetailModalOpen(true)}
             isRecorder={isRecorder && game?.status !== 'completed'}
           />
         </div>
@@ -555,6 +590,15 @@ function GameContent() {
           onClose={() => setRuleDetailOpen(false)}
         />
       )}
+
+      {/* 対局の流れ・詳細モーダル（リアルタイム同期） */}
+      <GameDetailModal
+        game={detailModalOpen ? detailGameData : null}
+        rounds={detailRounds}
+        onClose={() => setDetailModalOpen(false)}
+        isInProgress={game?.status !== 'completed'}
+        disableAutoFetch
+      />
     </main>
   );
 }

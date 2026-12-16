@@ -6,6 +6,7 @@ import {
   parseRuleConfig,
   resolveIsRecorder,
 } from '../src/lib/mahjong/gamePayloads';
+import { mapDbRoundsToRoundData, RoundWithSeats } from '../src/lib/mahjong/roundMapper';
 import type { GameParticipantRow } from '../src/types/database';
 import type { ComputedRoundSeatDetail } from '../src/lib/mahjong/rules';
 import type { RoundRecord } from '../src/types/mahjong';
@@ -327,6 +328,184 @@ describe('buildRoundSeatPayloads', () => {
         is_riichi: 0,
         is_furo: 1,
         is_tenpai: 0,
+      },
+    ]);
+  });
+});
+
+describe('mapDbRoundsToRoundData', () => {
+  it('通常局と座席データを詳細モーダル用の RoundData[] へ変換する', () => {
+    const typedRounds: RoundWithSeats[] = [
+      {
+        round_id: 'r1',
+        game_id: 'g1',
+        round_index: 0,
+        kyoku_name: '東1局',
+        honba: 1,
+        riichi_sticks: 0,
+        result_type: 'ron',
+        created_at: '2026-12-16T00:00:00Z',
+        round_seats: [
+          {
+            round_id: 'r1',
+            seat: 1,
+            member_id: 'm1',
+            base_point: 8000,
+            honba_point: 300,
+            kyotaku_point: 1000,
+            penalty_point: 0,
+            score_delta: 9300,
+            chip_delta: 0,
+            han: 4,
+            fu: 30,
+            is_winner: 1,
+            is_loser: 0,
+            is_riichi: 1,
+            is_furo: 0,
+            is_tenpai: 1,
+          },
+          {
+            round_id: 'r1',
+            seat: 2,
+            member_id: 'm2',
+            base_point: -8000,
+            honba_point: -300,
+            kyotaku_point: 0,
+            penalty_point: 0,
+            score_delta: -8300,
+            chip_delta: 0,
+            han: null,
+            fu: null,
+            is_winner: 0,
+            is_loser: 1,
+            is_riichi: 0,
+            is_furo: 1,
+            is_tenpai: 0,
+          },
+        ],
+      },
+    ];
+
+    expect(mapDbRoundsToRoundData(typedRounds)).toEqual([
+      {
+        round_id: 'r1',
+        game_id: 'g1',
+        round_index: 0,
+        kyoku_name: '東1局',
+        honba: 1,
+        result_type: 'ron',
+        seats: [
+          {
+            seat: 1,
+            member_id: 'm1',
+            base_point: 8000,
+            honba_point: 300,
+            kyotaku_point: 1000,
+            penalty_point: 0,
+            score_delta: 9300,
+            is_winner: 1,
+            is_loser: 0,
+            is_riichi: 1,
+            is_furo: 0,
+            is_tenpai: 1,
+          },
+          {
+            seat: 2,
+            member_id: 'm2',
+            base_point: -8000,
+            honba_point: -300,
+            kyotaku_point: 0,
+            penalty_point: 0,
+            score_delta: -8300,
+            is_winner: 0,
+            is_loser: 1,
+            is_riichi: 0,
+            is_furo: 1,
+            is_tenpai: 0,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('座席データが空配列や数値欠損でも安全に変換する', () => {
+    const typedRounds: RoundWithSeats[] = [
+      {
+        round_id: 'r2',
+        game_id: 'g1',
+        round_index: 1,
+        kyoku_name: '東2局',
+        honba: 0,
+        riichi_sticks: 0,
+        result_type: 'ryukyoku',
+        created_at: '2026-12-16T00:05:00Z',
+        round_seats: [],
+      },
+      {
+        round_id: 'r3',
+        game_id: 'g1',
+        round_index: 2,
+        kyoku_name: '東3局',
+        honba: 0,
+        riichi_sticks: 0,
+        result_type: 'tsumo',
+        created_at: '2026-12-16T00:10:00Z',
+        round_seats: [
+          {
+            round_id: 'r3',
+            seat: Number.NaN,
+            member_id: 'm3',
+            base_point: Number.NaN,
+            honba_point: 0,
+            kyotaku_point: 0,
+            penalty_point: 0,
+            score_delta: Number.NaN,
+            chip_delta: 0,
+            han: null,
+            fu: null,
+            is_winner: Number.NaN,
+            is_loser: 0,
+            is_riichi: 0,
+            is_furo: 0,
+            is_tenpai: 0,
+          },
+        ],
+      },
+    ];
+
+    expect(mapDbRoundsToRoundData(typedRounds)).toEqual([
+      {
+        round_id: 'r2',
+        game_id: 'g1',
+        round_index: 1,
+        kyoku_name: '東2局',
+        honba: 0,
+        result_type: 'ryukyoku',
+        seats: [],
+      },
+      {
+        round_id: 'r3',
+        game_id: 'g1',
+        round_index: 2,
+        kyoku_name: '東3局',
+        honba: 0,
+        result_type: 'tsumo',
+        seats: [
+          {
+            seat: 0,
+            member_id: 'm3',
+            base_point: 0,
+            honba_point: 0,
+            kyotaku_point: 0,
+            penalty_point: 0,
+            score_delta: 0,
+            is_winner: 0,
+            is_loser: 0,
+            is_riichi: 0,
+            is_furo: 0,
+            is_tenpai: 0,
+          },
+        ],
       },
     ]);
   });

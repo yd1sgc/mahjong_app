@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { recalculateState } from '@/lib/mahjong/rules';
-import { mapDbRoundsToRecords } from '@/lib/mahjong/roundMapper';
+import { mapDbRoundsToRecords, mapDbRoundsToRoundData } from '@/lib/mahjong/roundMapper';
+import type { RoundData } from '@/lib/mahjong/statsCalc';
 import {
   parseRoundsWithSeats,
   parseRuleConfig,
@@ -33,6 +34,7 @@ export interface UseGameDataReturn {
   participants: GameParticipantRow[];
   ruleConfig: RuleConfig;
   baseState: GameStateSnapshot | null;
+  detailRounds: RoundData[];
   setBaseState: React.Dispatch<React.SetStateAction<GameStateSnapshot | null>>;
   isRecorder: boolean;
   setIsRecorder: React.Dispatch<React.SetStateAction<boolean>>;
@@ -50,6 +52,7 @@ export function useGameData(
   const [participants, setParticipants] = useState<GameParticipantRow[]>([]);
   const [ruleConfig, setRuleConfig] = useState<RuleConfig>({});
   const [baseState, setBaseState] = useState<GameStateSnapshot | null>(null);
+  const [detailRounds, setDetailRounds] = useState<RoundData[]>([]);
   const [isRecorder, setIsRecorder] = useState(false);
 
   // 非同期競合制御（実行中Promiseおよび次回予約Promise）
@@ -142,6 +145,7 @@ export function useGameData(
             setPlayers(playerList);
 
             const typedRounds = parseRoundsWithSeats(roundRows);
+            setDetailRounds(mapDbRoundsToRoundData(typedRounds));
             const history = mapDbRoundsToRecords(
               typedRounds,
               partList,
@@ -325,6 +329,7 @@ export function useGameData(
     participants,
     ruleConfig,
     baseState,
+    detailRounds,
     setBaseState,
     isRecorder,
     setIsRecorder,

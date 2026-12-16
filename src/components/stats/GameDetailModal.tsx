@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { GameData, RoundData } from '@/lib/mahjong/statsCalc';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
 import { supabase } from '@/lib/supabase';
@@ -14,6 +14,8 @@ interface GameDetailModalProps {
   game: GameData | null;
   rounds: RoundData[];
   onClose: () => void;
+  isInProgress?: boolean;
+  disableAutoFetch?: boolean;
 }
 
 const PLAYER_COLORS = ['#58a6ff', '#d4a843', '#e56b73', '#a78bfa'];
@@ -22,12 +24,67 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   game,
   rounds: initialRounds,
   onClose,
+  isInProgress = false,
+  disableAutoFetch = false,
 }) => {
   const [showRuleDetail, setShowRuleDetail] = useState(false);
   const [detailRounds, setDetailRounds] = useState<RoundData[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // 親から局データが渡されている場合はそのまま利用し、未提供時のみオンデマンド取得
+  const isOpen = Boolean(game);
+  const onCloseRef = useRef(onClose);
+  const showRuleDetailRef = useRef(showRuleDetail);
+  const pushedHistoryRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    showRuleDetailRef.current = showRuleDetail;
+  }, [showRuleDetail]);
+
+  const handleClose = () => {
+    setShowRuleDetail(false);
+    onClose();
+  };
+
+  // Escapeキーおよびブラウザ・スマホの戻る操作で即座に閉じられるようにする
+  useEffect(() => {
+    if (!isOpen) return;
+
+    pushedHistoryRef.current = true;
+    window.history.pushState({ gameDetailModal: true }, '');
+
+    const handlePopState = () => {
+      pushedHistoryRef.current = false;
+      setShowRuleDetail(false);
+      onCloseRef.current();
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showRuleDetailRef.current) {
+        setShowRuleDetail(false);
+      } else {
+        onCloseRef.current();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        window.history.back();
+      }
+    };
+  }, [isOpen]);
+
+  // 親から局データが渡されている場合、または自動取得抑止時はそのまま利用し、未提供時のみオンデマンド取得
   useEffect(() => {
     if (!game) {
       setDetailRounds([]);
@@ -35,7 +92,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
       return;
     }
 
-    if (initialRounds.length > 0) {
+    if (disableAutoFetch || initialRounds.length > 0) {
       setDetailRounds(initialRounds);
       setLoading(false);
       return;
@@ -115,10 +172,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [game, initialRounds]);
+  }, [game, initialRounds, disableAutoFetch]);
 
   // 表示・計算に使用する有効な局データ
-  const effectiveRounds = detailRounds.length > 0 ? detailRounds : initialRounds;
+  const effectiveRounds = disableAutoFetch
+    ? initialRounds
+    : detailRounds.length > 0
+      ? detailRounds
+      : initialRounds;
 
   // 局ごとの4名持ち点推移計算（グラフ用）
   const scoreTrends = useMemo(() => {
@@ -236,16 +297,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
           >
             ✕
           </button>
         </div>
 
-        {/* ─── 最終成績 ─── */}
+        {/* ─── 最終成績 / 現在成績（仮） ─── */}
         <div>
-          <span className="text-[11px] font-semibold text-stats-muted block mb-1.5">最終成績</span>
+          <span className="text-[11px] font-semibold text-stats-muted block mb-1.5">
+            {isInProgress ? '現在成績（仮）' : '最終成績'}
+          </span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {game.participants.map((p) => (
               <div key={p.seat} className="p-2.5 rounded-sm bg-slate-bg border border-slate-border flex flex-col">
@@ -462,16 +525,16 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           </div>
         )}
 
-        {/* ─── 閉じるボタン ─── */}
+        {/* ─── 閉じる / 対局に戻るボタン ─── */}
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           className="w-full h-10 rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-text text-xs font-semibold transition-colors mt-1 cursor-pointer"
         >
-          閉じる
+          {isInProgress ? '対局に戻る' : '閉じる'}
         </button>
 
-        {showRuleDetail && (
+        {isOpen && showRuleDetail && (
           <RuleDetailModal
             ruleName={game.rule_name}
             config={game.rule_config}
