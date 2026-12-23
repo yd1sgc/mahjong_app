@@ -107,9 +107,9 @@ export interface RoundStatsRow {
   oyaAvgAgariPt: number;
   koAvgAgariPt: number;
   tsumorareRate: number;
-  tsumorareLossPerKyoku: number;
+  avgTsumorareLoss: number;
   oyaKaburiRate: number;
-  oyaKaburiLossPerOyaKyoku: number;
+  avgOyaKaburiLoss: number;
   manganTsumorareRate: number;
   orasuTopCount: number;
   orasuTopLost: number;
@@ -637,11 +637,11 @@ export function calculateRoundStats(
       oyaAvgAgariPt,
       koAvgAgariPt,
       tsumorareRate: k > 0 ? Math.round((d.tsumorare / k) * 1000) / 10 : 0,
-      tsumorareLossPerKyoku:
-        d.tsumorarePtSum > 0 && k > 0 ? -Math.round(d.tsumorarePtSum / k) : 0,
+      avgTsumorareLoss:
+        d.tsumorare > 0 && d.tsumorarePtSum > 0 ? -Math.round(d.tsumorarePtSum / d.tsumorare) : 0,
       oyaKaburiRate: d.oyaKyoku > 0 ? Math.round((d.oyaKaburi / d.oyaKyoku) * 1000) / 10 : 0,
-      oyaKaburiLossPerOyaKyoku:
-        d.oyaKaburiPtSum > 0 && d.oyaKyoku > 0 ? -Math.round(d.oyaKaburiPtSum / d.oyaKyoku) : 0,
+      avgOyaKaburiLoss:
+        d.oyaKaburi > 0 && d.oyaKaburiPtSum > 0 ? -Math.round(d.oyaKaburiPtSum / d.oyaKaburi) : 0,
       manganTsumorareRate: k > 0 ? Math.round((d.manganTsumorare / k) * 1000) / 10 : 0,
       orasuTopCount: d.orasuTopCount,
       orasuTopLost: d.orasuTopLost,

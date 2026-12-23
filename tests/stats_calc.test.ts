@@ -961,13 +961,13 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
             { seat: 4, member_id: 'm4', score_delta: -2000, base_point: -2000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
           ],
         },
-        // 東2局（親: m2/PlayerB）: m1/PlayerA が m3/PlayerC からロン 3900
+        // 東1局1本場（親: m1/PlayerA）: m1/PlayerA が m3/PlayerC からロン 3900
         {
           round_id: 'lt-2',
           game_id: 'g-luck-tsumo',
           round_index: 1,
-          kyoku_name: '東2局',
-          honba: 0,
+          kyoku_name: '東1局',
+          honba: 1,
           result_type: 'ron',
           seats: [
             { seat: 1, member_id: 'm1', score_delta: 3900, base_point: 3900, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
@@ -983,23 +983,23 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       const pB = roundStats.find((s) => s.name === 'PlayerB')!;
       const pC = roundStats.find((s) => s.name === 'PlayerC')!;
 
-      // PlayerA: 2局中1局被ツモ(-4000), 親1局中1局親かぶり(-4000), 満貫被ツモ1/2=50%
+      // PlayerA: 2局中1局被ツモ(平均-4000), 親2局中1局親かぶり(50.0% / 1回あたり平均-4000), 満貫被ツモ1/2=50%
       expect(pA.tsumorareRate).toBe(50.0);
-      expect(pA.tsumorareLossPerKyoku).toBe(-2000);
-      expect(pA.oyaKaburiRate).toBe(100.0);
-      expect(pA.oyaKaburiLossPerOyaKyoku).toBe(-4000);
+      expect(pA.avgTsumorareLoss).toBe(-4000);
+      expect(pA.oyaKaburiRate).toBe(50.0);
+      expect(pA.avgOyaKaburiLoss).toBe(-4000);
       expect(pA.manganTsumorareRate).toBe(50.0);
 
       // PlayerB (和了者): 被ツモ0・親かぶり0（-0 にならず Object.is で 0）
       expect(pB.tsumorareRate).toBe(0);
-      expect(Object.is(pB.tsumorareLossPerKyoku, 0)).toBe(true);
+      expect(Object.is(pB.avgTsumorareLoss, 0)).toBe(true);
       expect(pB.oyaKaburiRate).toBe(0);
-      expect(Object.is(pB.oyaKaburiLossPerOyaKyoku, 0)).toBe(true);
+      expect(Object.is(pB.avgOyaKaburiLoss, 0)).toBe(true);
       expect(pB.manganTsumorareRate).toBe(0);
 
-      // PlayerC (子被ツモ): 2局中1局被ツモ(-2000), 親かぶり0
+      // PlayerC (子被ツモ): 2局中1局被ツモ(平均-2000), 親かぶり0
       expect(pC.tsumorareRate).toBe(50.0);
-      expect(pC.tsumorareLossPerKyoku).toBe(-1000);
+      expect(pC.avgTsumorareLoss).toBe(-2000);
       expect(pC.oyaKaburiRate).toBe(0);
       expect(pC.manganTsumorareRate).toBe(50.0);
     });

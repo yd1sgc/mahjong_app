@@ -124,9 +124,9 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
                 {activeDetailTab === 'luck' && (
                   <>
                     <th className="py-2 px-2 text-center">被ツモ率</th>
-                    <th className="py-2 px-2.5 text-right">被ツモ/局</th>
+                    <th className="py-2 px-2.5 text-right">平均被ツモ</th>
                     <th className="py-2 px-2 text-center">親かぶり率</th>
-                    <th className="py-2 px-2.5 text-right">親かぶり/親</th>
+                    <th className="py-2 px-2.5 text-right">平均親かぶり</th>
                     <th className="py-2 px-2 text-center">満貫被ツモ</th>
                     <th className="py-2 px-2 text-center">オーラス捲られ</th>
                     <th className="py-2 px-2 text-center">オーラス逆転</th>
@@ -218,12 +218,12 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
                   {activeDetailTab === 'luck' && (
                     <>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.tsumorareRate.toFixed(1)}%</td>
-                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.tsumorareLossPerKyoku < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
-                        {r.tsumorareLossPerKyoku.toLocaleString()}
+                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.avgTsumorareLoss < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
+                        {r.avgTsumorareLoss.toLocaleString()}
                       </td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.oyaKaburiRate.toFixed(1)}%</td>
-                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.oyaKaburiLossPerOyaKyoku < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
-                        {r.oyaKaburiLossPerOyaKyoku.toLocaleString()}
+                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.avgOyaKaburiLoss < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
+                        {r.avgOyaKaburiLoss.toLocaleString()}
                       </td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.manganTsumorareRate.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center">
