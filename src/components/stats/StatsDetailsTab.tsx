@@ -15,6 +15,20 @@ interface StatsDetailsTabProps {
   setActiveDetailTab: (tab: StatsDetailTab) => void;
 }
 
+const renderOrasuCell = (rate: number, num: number, den: number) => {
+  if (den <= 0) {
+    return <span className="text-stats-muted">-</span>;
+  }
+  return (
+    <span className="inline-flex items-baseline justify-center gap-1 tabular-nums">
+      <span className="w-12 text-right text-stats-text">{rate.toFixed(1)}%</span>
+      <span className="w-12 text-left text-[11px] text-stats-muted">
+        ({num}/{den})
+      </span>
+    </span>
+  );
+};
+
 export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
   roundStats,
   activeDetailTab,
@@ -212,17 +226,17 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
                         {r.oyaKaburiLossPerOyaKyoku.toLocaleString()}
                       </td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.manganTsumorareRate.toFixed(1)}%</td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
-                        {r.orasuTopCount > 0 ? `${r.orasuTopLostRate.toFixed(1)}% (${r.orasuTopLost}/${r.orasuTopCount})` : '-'}
+                      <td className="py-2 px-2 text-center">
+                        {renderOrasuCell(r.orasuTopLostRate, r.orasuTopLost, r.orasuTopCount)}
                       </td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
-                        {r.orasuChaseCount > 0 ? `${r.orasuComebackTopRate.toFixed(1)}% (${r.orasuComebackTop}/${r.orasuChaseCount})` : '-'}
+                      <td className="py-2 px-2 text-center">
+                        {renderOrasuCell(r.orasuComebackTopRate, r.orasuComebackTop, r.orasuChaseCount)}
                       </td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
-                        {r.orasuChaseCount > 0 ? `${r.orasuRankUpRate.toFixed(1)}% (${r.orasuRankUp}/${r.orasuChaseCount})` : '-'}
+                      <td className="py-2 px-2 text-center">
+                        {renderOrasuCell(r.orasuRankUpRate, r.orasuRankUp, r.orasuChaseCount)}
                       </td>
-                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
-                        {r.orasuDropEligibleCount > 0 ? `${r.orasuRankDownRate.toFixed(1)}% (${r.orasuRankDown}/${r.orasuDropEligibleCount})` : '-'}
+                      <td className="py-2 px-2 text-center">
+                        {renderOrasuCell(r.orasuRankDownRate, r.orasuRankDown, r.orasuDropEligibleCount)}
                       </td>
                     </>
                   )}
