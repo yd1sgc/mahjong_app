@@ -7,10 +7,12 @@
 import React from 'react';
 import { RoundStatsRow } from '@/lib/mahjong/statsCalc';
 
+export type StatsDetailTab = 'basic' | 'datan' | 'syubi' | 'attack' | 'oyako' | 'luck';
+
 interface StatsDetailsTabProps {
   roundStats: RoundStatsRow[];
-  activeDetailTab: 'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako';
-  setActiveDetailTab: (tab: 'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako') => void;
+  activeDetailTab: StatsDetailTab;
+  setActiveDetailTab: (tab: StatsDetailTab) => void;
 }
 
 export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
@@ -33,9 +35,9 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
             { id: 'basic', label: '基本' },
             { id: 'datan', label: '打点' },
             { id: 'syubi', label: '守備' },
-            { id: 'riichi', label: '立直' },
-            { id: 'furo', label: '副露' },
+            { id: 'attack', label: '攻撃' },
             { id: 'oyako', label: '親子' },
+            { id: 'luck', label: '運' },
           ] as const
         ).map((tab) => (
           <button
@@ -62,7 +64,7 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
           <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
             <thead>
               <tr className="border-b border-slate-border bg-slate-bg text-[11px] font-semibold text-stats-muted">
-                <th className="py-2 px-3">名前</th>
+                <th className="py-2 px-3 sticky left-0 z-10 bg-slate-bg border-r border-slate-border-subtle">名前</th>
                 {activeDetailTab === 'basic' && (
                   <>
                     <th className="py-2 px-2 text-center">局数</th>
@@ -94,19 +96,28 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
                     <th className="py-2 px-2.5 text-right">平均放銃</th>
                   </>
                 )}
-                {activeDetailTab === 'riichi' && (
+                {activeDetailTab === 'attack' && (
                   <>
                     <th className="py-2 px-2 text-center">リーチ率</th>
                     <th className="py-2 px-2 text-center">立直和了率</th>
                     <th className="py-2 px-2 text-center">立直放銃率</th>
-                  </>
-                )}
-                {activeDetailTab === 'furo' && (
-                  <>
                     <th className="py-2 px-2 text-center">副露率</th>
                     <th className="py-2 px-2 text-center">副露和了率</th>
                     <th className="py-2 px-2 text-center">副露放銃率</th>
                     <th className="py-2 px-2 text-center">ダマ和了率</th>
+                  </>
+                )}
+                {activeDetailTab === 'luck' && (
+                  <>
+                    <th className="py-2 px-2 text-center">被ツモ率</th>
+                    <th className="py-2 px-2.5 text-right">被ツモ/局</th>
+                    <th className="py-2 px-2 text-center">親かぶり率</th>
+                    <th className="py-2 px-2.5 text-right">親かぶり/親</th>
+                    <th className="py-2 px-2 text-center">満貫被ツモ</th>
+                    <th className="py-2 px-2 text-center">オーラス捲られ</th>
+                    <th className="py-2 px-2 text-center">オーラス逆転</th>
+                    <th className="py-2 px-2 text-center">着順UP</th>
+                    <th className="py-2 px-2 text-center">着順DOWN</th>
                   </>
                 )}
                 {activeDetailTab === 'oyako' && (
@@ -129,7 +140,7 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
             <tbody className="divide-y divide-slate-border-subtle">
               {roundStats.map((r) => (
                 <tr key={r.name} className="hover:bg-slate-elevated/70 transition-colors">
-                  <td className="py-2 px-3 font-semibold text-sm text-stats-text">{r.name}</td>
+                  <td className="py-2 px-3 font-semibold text-sm text-stats-text sticky left-0 z-10 bg-slate-surface border-r border-slate-border-subtle">{r.name}</td>
                   {activeDetailTab === 'basic' && (
                     <>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.kyokuCount}</td>
@@ -179,19 +190,40 @@ export const StatsDetailsTab: React.FC<StatsDetailsTabProps> = ({
                       <td className="py-2 px-2.5 text-right tabular-nums text-stats-text">{r.avgHouju.toLocaleString()}</td>
                     </>
                   )}
-                  {activeDetailTab === 'riichi' && (
+                  {activeDetailTab === 'attack' && (
                     <>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.riichiRate.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.riichiAgariRate.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.riichiHoujuRate2.toFixed(1)}%</td>
-                    </>
-                  )}
-                  {activeDetailTab === 'furo' && (
-                    <>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.furoRate.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.furoAgariRate.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.furoHoujuRate2.toFixed(1)}%</td>
                       <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.damaAgariRate.toFixed(1)}%</td>
+                    </>
+                  )}
+                  {activeDetailTab === 'luck' && (
+                    <>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.tsumorareRate.toFixed(1)}%</td>
+                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.tsumorareLossPerKyoku < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
+                        {r.tsumorareLossPerKyoku.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-text">{r.oyaKaburiRate.toFixed(1)}%</td>
+                      <td className={`py-2 px-2.5 text-right tabular-nums ${r.oyaKaburiLossPerOyaKyoku < 0 ? 'text-stats-minus' : 'text-stats-muted'}`}>
+                        {r.oyaKaburiLossPerOyaKyoku.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">{r.manganTsumorareRate.toFixed(1)}%</td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
+                        {r.orasuTopCount > 0 ? `${r.orasuTopLostRate.toFixed(1)}% (${r.orasuTopLost}/${r.orasuTopCount})` : '-'}
+                      </td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
+                        {r.orasuChaseCount > 0 ? `${r.orasuComebackTopRate.toFixed(1)}% (${r.orasuComebackTop}/${r.orasuChaseCount})` : '-'}
+                      </td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
+                        {r.orasuChaseCount > 0 ? `${r.orasuRankUpRate.toFixed(1)}% (${r.orasuRankUp}/${r.orasuChaseCount})` : '-'}
+                      </td>
+                      <td className="py-2 px-2 text-center tabular-nums text-stats-muted">
+                        {r.orasuDropEligibleCount > 0 ? `${r.orasuRankDownRate.toFixed(1)}% (${r.orasuRankDown}/${r.orasuDropEligibleCount})` : '-'}
+                      </td>
                     </>
                   )}
                   {activeDetailTab === 'oyako' && (

@@ -106,6 +106,22 @@ export interface RoundStatsRow {
   koHoujuRate: number;
   oyaAvgAgariPt: number;
   koAvgAgariPt: number;
+  tsumorareRate: number;
+  tsumorareLossPerKyoku: number;
+  oyaKaburiRate: number;
+  oyaKaburiLossPerOyaKyoku: number;
+  manganTsumorareRate: number;
+  orasuTopCount: number;
+  orasuTopLost: number;
+  orasuTopLostRate: number;
+  orasuChaseCount: number;
+  orasuComebackTop: number;
+  orasuComebackTopRate: number;
+  orasuRankUp: number;
+  orasuRankUpRate: number;
+  orasuDropEligibleCount: number;
+  orasuRankDown: number;
+  orasuRankDownRate: number;
 }
 
 export interface ActiveStreakItem {
@@ -257,6 +273,18 @@ export function calculateRoundStats(
     koAgariPtSum: number;
     oyaHouju: number;
     koHouju: number;
+    tsumorare: number;
+    tsumorarePtSum: number;
+    oyaKaburi: number;
+    oyaKaburiPtSum: number;
+    manganTsumorare: number;
+    orasuTopCount: number;
+    orasuTopLost: number;
+    orasuChaseCount: number;
+    orasuComebackTop: number;
+    orasuRankUp: number;
+    orasuDropEligibleCount: number;
+    orasuRankDown: number;
   }>();
 
   const gameById = new Map<string, GameData>(
@@ -311,6 +339,18 @@ export function calculateRoundStats(
         koAgariPtSum: 0,
         oyaHouju: 0,
         koHouju: 0,
+        tsumorare: 0,
+        tsumorarePtSum: 0,
+        oyaKaburi: 0,
+        oyaKaburiPtSum: 0,
+        manganTsumorare: 0,
+        orasuTopCount: 0,
+        orasuTopLost: 0,
+        orasuChaseCount: 0,
+        orasuComebackTop: 0,
+        orasuRankUp: 0,
+        orasuDropEligibleCount: 0,
+        orasuRankDown: 0,
       });
     }
     return pMap.get(name)!;
@@ -328,6 +368,7 @@ export function calculateRoundStats(
     const isRyukyoku = r.result_type === 'ryukyoku';
     const isTsumo = r.result_type === 'tsumo';
     const winners = r.seats.filter((s) => s.is_winner === 1);
+    const winnerBasePt = isTsumo ? (winners[0]?.base_point || 0) : 0;
 
     const kyokuMatch = r.kyoku_name.match(/[東南西北](\d)局/);
     const dealerSeat = kyokuMatch ? parseInt(kyokuMatch[1], 10) : 0;
@@ -417,6 +458,20 @@ export function calculateRoundStats(
       if (s.is_riichi === 1) item.riichi += 1;
       if (s.is_furo === 1) item.furo += 1;
 
+      // 被ツモ・親かぶり・満貫被ツモ
+      if (isTsumo && winners.length > 0 && s.is_winner === 0) {
+        item.tsumorare += 1;
+        const lossPt = Math.abs(s.base_point || 0);
+        item.tsumorarePtSum += lossPt;
+        if (isDealer) {
+          item.oyaKaburi += 1;
+          item.oyaKaburiPtSum += lossPt;
+        }
+        if (winnerBasePt >= 8000) {
+          item.manganTsumorare += 1;
+        }
+      }
+
       // 流局およびノーテン罰符集計
       if (isRyukyoku) {
         item.ryukyoku += 1;
@@ -449,6 +504,54 @@ export function calculateRoundStats(
     if (!gRounds || gRounds.length === 0) continue;
 
     gRounds.sort((a, b) => a.round_index - b.round_index);
+
+    // オーラス展開4指標（突入時点＝最初のオーラス0本場開始前の累積持ち点で判定）
+    if (g.participants.length === 4) {
+      const gameLength = g.rule_config?.basic?.game_length === 'tonpu' ? 'tonpu' : 'hanchan';
+      const orasuKyokuName = gameLength === 'tonpu' ? '東4局' : '南4局';
+      const firstOrasuIdx = gRounds.findIndex((r) => r.kyoku_name === orasuKyokuName);
+
+      if (firstOrasuIdx !== -1) {
+        const initScore = getInitScore(g.rule_config);
+        const scoreByMemberId = new Map<string, number>();
+        for (const p of g.participants) {
+          scoreByMemberId.set(p.member_id, initScore);
+        }
+
+        for (let idx = 0; idx < firstOrasuIdx; idx++) {
+          for (const s of gRounds[idx].seats) {
+            const prev = scoreByMemberId.get(s.member_id) ?? initScore;
+            scoreByMemberId.set(s.member_id, prev + (s.score_delta || 0));
+          }
+        }
+
+        const startRanking = [...g.participants].sort((a, b) => {
+          const sa = scoreByMemberId.get(a.member_id) ?? initScore;
+          const sb = scoreByMemberId.get(b.member_id) ?? initScore;
+          return sb - sa || a.seat - b.seat;
+        });
+
+        startRanking.forEach((p, rankIdx) => {
+          if (!p.name || p.rank < 1 || p.rank > 4) return;
+          const startRank = rankIdx + 1;
+          const pItem = initPlayer(p.name);
+
+          if (startRank === 1) {
+            pItem.orasuTopCount += 1;
+            if (p.rank > 1) pItem.orasuTopLost += 1;
+          }
+          if (startRank >= 2) {
+            pItem.orasuChaseCount += 1;
+            if (p.rank === 1) pItem.orasuComebackTop += 1;
+            if (p.rank < startRank) pItem.orasuRankUp += 1;
+          }
+          if (startRank <= 3) {
+            pItem.orasuDropEligibleCount += 1;
+            if (p.rank > startRank) pItem.orasuRankDown += 1;
+          }
+        });
+      }
+    }
 
     let riichiSticks = 0;
     for (const r of gRounds) {
@@ -533,6 +636,30 @@ export function calculateRoundStats(
       koHoujuRate,
       oyaAvgAgariPt,
       koAvgAgariPt,
+      tsumorareRate: k > 0 ? Math.round((d.tsumorare / k) * 1000) / 10 : 0,
+      tsumorareLossPerKyoku:
+        d.tsumorarePtSum > 0 && k > 0 ? -Math.round(d.tsumorarePtSum / k) : 0,
+      oyaKaburiRate: d.oyaKyoku > 0 ? Math.round((d.oyaKaburi / d.oyaKyoku) * 1000) / 10 : 0,
+      oyaKaburiLossPerOyaKyoku:
+        d.oyaKaburiPtSum > 0 && d.oyaKyoku > 0 ? -Math.round(d.oyaKaburiPtSum / d.oyaKyoku) : 0,
+      manganTsumorareRate: k > 0 ? Math.round((d.manganTsumorare / k) * 1000) / 10 : 0,
+      orasuTopCount: d.orasuTopCount,
+      orasuTopLost: d.orasuTopLost,
+      orasuTopLostRate:
+        d.orasuTopCount > 0 ? Math.round((d.orasuTopLost / d.orasuTopCount) * 1000) / 10 : 0,
+      orasuChaseCount: d.orasuChaseCount,
+      orasuComebackTop: d.orasuComebackTop,
+      orasuComebackTopRate:
+        d.orasuChaseCount > 0 ? Math.round((d.orasuComebackTop / d.orasuChaseCount) * 1000) / 10 : 0,
+      orasuRankUp: d.orasuRankUp,
+      orasuRankUpRate:
+        d.orasuChaseCount > 0 ? Math.round((d.orasuRankUp / d.orasuChaseCount) * 1000) / 10 : 0,
+      orasuDropEligibleCount: d.orasuDropEligibleCount,
+      orasuRankDown: d.orasuRankDown,
+      orasuRankDownRate:
+        d.orasuDropEligibleCount > 0
+          ? Math.round((d.orasuRankDown / d.orasuDropEligibleCount) * 1000) / 10
+          : 0,
     };
   }).sort((a, b) => b.agariRate - a.agariRate);
 

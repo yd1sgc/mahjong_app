@@ -936,4 +936,259 @@ describe('Layer 5: 成績集計ロジック正本検証 (statsCalc.ts)', () => {
       expect(records.activeStreaks[0].lastPlayedAt).toBe('2026-12-17');
     });
   });
+
+  describe('10. 運・展開指標（被ツモ・親かぶり・満貫被ツモ・オーラス4指標）', () => {
+    it('子満貫ツモと通常ロンの組み合わせで被ツモ・親かぶり・満貫被ツモが正確に算出されること', () => {
+      const game: GameData = {
+        ...mockGames[0],
+        game_id: 'g-luck-tsumo',
+        rule_config: { basic: { init_score: 25000, game_length: 'hanchan' } },
+      };
+
+      const rounds: RoundData[] = [
+        // 東1局（親: m1/PlayerA）: m2/PlayerB が子満貫ツモ（8000点: 親-4000, 子-2000）
+        {
+          round_id: 'lt-1',
+          game_id: 'g-luck-tsumo',
+          round_index: 0,
+          kyoku_name: '東1局',
+          honba: 0,
+          result_type: 'tsumo',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: -4000, base_point: -4000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 8000, base_point: 8000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: -2000, base_point: -2000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -2000, base_point: -2000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        // 東2局（親: m2/PlayerB）: m1/PlayerA が m3/PlayerC からロン 3900
+        {
+          round_id: 'lt-2',
+          game_id: 'g-luck-tsumo',
+          round_index: 1,
+          kyoku_name: '東2局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 3900, base_point: 3900, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: -3900, base_point: -3900, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+      ];
+
+      const { roundStats } = calculateRoundStats([game], rounds);
+      const pA = roundStats.find((s) => s.name === 'PlayerA')!;
+      const pB = roundStats.find((s) => s.name === 'PlayerB')!;
+      const pC = roundStats.find((s) => s.name === 'PlayerC')!;
+
+      // PlayerA: 2局中1局被ツモ(-4000), 親1局中1局親かぶり(-4000), 満貫被ツモ1/2=50%
+      expect(pA.tsumorareRate).toBe(50.0);
+      expect(pA.tsumorareLossPerKyoku).toBe(-2000);
+      expect(pA.oyaKaburiRate).toBe(100.0);
+      expect(pA.oyaKaburiLossPerOyaKyoku).toBe(-4000);
+      expect(pA.manganTsumorareRate).toBe(50.0);
+
+      // PlayerB (和了者): 被ツモ0・親かぶり0（-0 にならず Object.is で 0）
+      expect(pB.tsumorareRate).toBe(0);
+      expect(Object.is(pB.tsumorareLossPerKyoku, 0)).toBe(true);
+      expect(pB.oyaKaburiRate).toBe(0);
+      expect(Object.is(pB.oyaKaburiLossPerOyaKyoku, 0)).toBe(true);
+      expect(pB.manganTsumorareRate).toBe(0);
+
+      // PlayerC (子被ツモ): 2局中1局被ツモ(-2000), 親かぶり0
+      expect(pC.tsumorareRate).toBe(50.0);
+      expect(pC.tsumorareLossPerKyoku).toBe(-1000);
+      expect(pC.oyaKaburiRate).toBe(0);
+      expect(pC.manganTsumorareRate).toBe(50.0);
+    });
+
+    it('オーラス4指標（半荘戦・連荘・同点起家優先）が開始順位と最終順位から正確に算出されること', () => {
+      // オーラス(南4局0本場)開始前の持ち点:
+      // m1(seat1): 30000 -> 起家優先で1位 (最終2位: 捲られ・DOWN)
+      // m2(seat2): 30000 -> 同点2位 (最終1位: 逆転トップ・UP)
+      // m3(seat3): 22000 -> 3位 (最終4位: DOWN)
+      // m4(seat4): 18000 -> 4位 (最終3位: UP, 開始4位なのでDOWN分母外)
+      const hanchanGame: GameData = {
+        game_id: 'g-orasu-1',
+        played_at: '2026-03-01T12:00:00Z',
+        group_id: 'grp1',
+        rule_name: 'Mリーグ',
+        rule_config: { basic: { init_score: 25000, game_length: 'hanchan' } },
+        participants: [
+          { seat: 1, member_id: 'm1', name: 'PlayerA', final_score: 30000, rank: 2, point: 10 },
+          { seat: 2, member_id: 'm2', name: 'PlayerB', final_score: 34000, rank: 1, point: 54 },
+          { seat: 3, member_id: 'm3', name: 'PlayerC', final_score: 14000, rank: 4, point: -46 },
+          { seat: 4, member_id: 'm4', name: 'PlayerD', final_score: 22000, rank: 3, point: -18 },
+        ],
+      };
+
+      const rounds: RoundData[] = [
+        // 南3局終了で m1=30000, m2=30000, m3=22000, m4=18000
+        {
+          round_id: 'or-1',
+          game_id: 'g-orasu-1',
+          round_index: 0,
+          kyoku_name: '南3局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 5000, base_point: 5000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 5000, base_point: 5000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: -3000, base_point: -3000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -7000, base_point: -7000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        // 南4局0本場（連荘）: m4 が m3 から 4000 ロン
+        {
+          round_id: 'or-2',
+          game_id: 'g-orasu-1',
+          round_index: 1,
+          kyoku_name: '南4局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: -4000, base_point: -4000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: 4000, base_point: 4000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        // 南4局1本場: m2 が m3 から 4000 ロンして逆転トップ
+        {
+          round_id: 'or-3',
+          game_id: 'g-orasu-1',
+          round_index: 2,
+          kyoku_name: '南4局',
+          honba: 1,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 4000, base_point: 3700, honba_point: 300, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: -4000, base_point: -3700, honba_point: -300, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+      ];
+
+      const { roundStats } = calculateRoundStats([hanchanGame], rounds);
+      const pA = roundStats.find((s) => s.name === 'PlayerA')!;
+      const pB = roundStats.find((s) => s.name === 'PlayerB')!;
+      const pC = roundStats.find((s) => s.name === 'PlayerC')!;
+      const pD = roundStats.find((s) => s.name === 'PlayerD')!;
+
+      expect(pA.orasuTopCount).toBe(1);
+      expect(pA.orasuTopLost).toBe(1);
+      expect(pA.orasuTopLostRate).toBe(100);
+      expect(pA.orasuDropEligibleCount).toBe(1);
+      expect(pA.orasuRankDown).toBe(1);
+      expect(pA.orasuRankDownRate).toBe(100);
+      expect(pA.orasuChaseCount).toBe(0);
+
+      expect(pB.orasuChaseCount).toBe(1);
+      expect(pB.orasuComebackTop).toBe(1);
+      expect(pB.orasuComebackTopRate).toBe(100);
+      expect(pB.orasuRankUp).toBe(1);
+      expect(pB.orasuRankUpRate).toBe(100);
+      expect(pB.orasuDropEligibleCount).toBe(1);
+      expect(pB.orasuRankDown).toBe(0);
+
+      expect(pC.orasuDropEligibleCount).toBe(1);
+      expect(pC.orasuRankDown).toBe(1);
+      expect(pC.orasuRankDownRate).toBe(100);
+      expect(pC.orasuChaseCount).toBe(1);
+      expect(pC.orasuRankUp).toBe(0);
+
+      expect(pD.orasuChaseCount).toBe(1);
+      expect(pD.orasuComebackTop).toBe(0);
+      expect(pD.orasuRankUp).toBe(1);
+      expect(pD.orasuRankUpRate).toBe(100);
+      expect(pD.orasuDropEligibleCount).toBe(0);
+      expect(pD.orasuRankDownRate).toBe(0);
+    });
+
+    it('トビ等でオーラス未到達の試合は除外され、東風戦では東4局がオーラス基準になること', () => {
+      const tobiGame: GameData = {
+        ...mockGames[0],
+        game_id: 'g-tobi-skip',
+        rule_config: { basic: { init_score: 25000, game_length: 'hanchan' } },
+      };
+      const tonpuGame: GameData = {
+        game_id: 'g-tonpu-orasu',
+        played_at: '2026-03-02T12:00:00Z',
+        group_id: 'grp1',
+        rule_name: '東風',
+        rule_config: { basic: { init_score: 25000, game_length: 'tonpu' } },
+        participants: [
+          { seat: 1, member_id: 'm1', name: 'PlayerA', final_score: 22000, rank: 3, point: -18 },
+          { seat: 2, member_id: 'm2', name: 'PlayerB', final_score: 38000, rank: 1, point: 58 },
+          { seat: 3, member_id: 'm3', name: 'PlayerC', final_score: 25000, rank: 2, point: 10 },
+          { seat: 4, member_id: 'm4', name: 'PlayerD', final_score: 15000, rank: 4, point: -50 },
+        ],
+      };
+
+      const rounds: RoundData[] = [
+        // tobiGame: 東3局で終了（南4局なし）
+        {
+          round_id: 'tb-1',
+          game_id: 'g-tobi-skip',
+          round_index: 0,
+          kyoku_name: '東3局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 32000, base_point: 32000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -32000, base_point: -32000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        // tonpuGame: 東3局終了時点で m1=30000(1位), m2=26000(2位), m3=25000(3位), m4=19000(4位)
+        {
+          round_id: 'tp-1',
+          game_id: 'g-tonpu-orasu',
+          round_index: 0,
+          kyoku_name: '東3局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: 5000, base_point: 5000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 1000, base_point: 1000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -6000, base_point: -6000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+        // tonpuGame: 東4局で m2 が m1 から 12000 ロン → m2 が1位、m3 が2位、m1 が3位
+        {
+          round_id: 'tp-2',
+          game_id: 'g-tonpu-orasu',
+          round_index: 1,
+          kyoku_name: '東4局',
+          honba: 0,
+          result_type: 'ron',
+          seats: [
+            { seat: 1, member_id: 'm1', score_delta: -8000, base_point: -8000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 1, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 2, member_id: 'm2', score_delta: 12000, base_point: 12000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 1, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 3, member_id: 'm3', score_delta: 0, base_point: 0, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+            { seat: 4, member_id: 'm4', score_delta: -4000, base_point: -4000, honba_point: 0, kyotaku_point: 0, penalty_point: 0, is_winner: 0, is_loser: 0, is_riichi: 0, is_furo: 0, is_tenpai: 0 },
+          ],
+        },
+      ];
+
+      const { roundStats } = calculateRoundStats([tobiGame, tonpuGame], rounds);
+      const pA = roundStats.find((s) => s.name === 'PlayerA')!;
+      const pB = roundStats.find((s) => s.name === 'PlayerB')!;
+      const pC = roundStats.find((s) => s.name === 'PlayerC')!;
+
+      // tobiGame は除外され、tonpuGame の1試合のみ集計される
+      expect(pA.orasuTopCount).toBe(1);
+      expect(pA.orasuTopLost).toBe(1);
+      expect(pB.orasuChaseCount).toBe(1);
+      expect(pB.orasuComebackTop).toBe(1);
+      expect(pC.orasuChaseCount).toBe(1);
+      expect(pC.orasuRankUp).toBe(1);
+      expect(pC.orasuComebackTop).toBe(0);
+    });
+  });
 });

@@ -24,7 +24,7 @@ import { useSecretAdminUnlock } from '@/hooks/useSecretAdminUnlock';
 import { AdminPinModal } from '@/components/manage/AdminPinModal';
 import { GameFilterAccordion } from '@/components/stats/GameFilterAccordion';
 import { GameStatsTable } from '@/components/stats/GameStatsTable';
-import { StatsDetailsTab } from '@/components/stats/StatsDetailsTab';
+import { StatsDetailsTab, StatsDetailTab } from '@/components/stats/StatsDetailsTab';
 import { StyleScatterChart } from '@/components/stats/StyleScatterChart';
 import { ScoreTrendChart } from '@/components/stats/ScoreTrendChart';
 import { StatsRecords } from '@/components/stats/StatsRecords';
@@ -58,8 +58,8 @@ export default function StatsPage() {
   // 試合成績ソート
   const [sortBy, setSortBy] = useState<StatsSortKey>('totalPt');
 
-  // 詳細成績タブ (basic, datan, syubi, riichi, furo, oyako)
-  const [activeDetailTab, setActiveDetailTab] = useState<'basic' | 'datan' | 'syubi' | 'riichi' | 'furo' | 'oyako'>('basic');
+  // 詳細成績タブ (basic, datan, syubi, attack, oyako, luck)
+  const [activeDetailTab, setActiveDetailTab] = useState<StatsDetailTab>('basic');
 
   // グラフ用選択プレイヤー
   const [chartMembers, setChartMembers] = useState<string[]>([]);
