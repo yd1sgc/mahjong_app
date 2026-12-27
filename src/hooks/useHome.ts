@@ -77,6 +77,11 @@ export function shuffleSeatOrder<T>(
   return next;
 }
 
+export function rotateSeatOrder<T>(items: readonly T[]): T[] {
+  if (items.length <= 1) return [...items];
+  return [items[items.length - 1], ...items.slice(0, -1)];
+}
+
 function persistLastGameSetup(setup: LastGameSetup): void {
   if (typeof window === 'undefined') return;
   try {
@@ -260,6 +265,10 @@ export function useHome() {
     setSelectedMembers((prev) => shuffleSeatOrder(prev));
   }, []);
 
+  const rotateSeats = useCallback(() => {
+    setSelectedMembers((prev) => rotateSeatOrder(prev));
+  }, []);
+
   const getAvailableMembersForSeat = useCallback(
     (seatIdx: number): MemberRow[] => {
       const chosenInOtherSeats = selectedMembers.filter(
@@ -418,6 +427,7 @@ export function useHome() {
     handleGroupChange,
     resetSetup,
     shuffleSeats,
+    rotateSeats,
     getAvailableMembersForSeat,
     isReadyToCreate,
     simpleGameGroupId: simpleGameGroupId || '',

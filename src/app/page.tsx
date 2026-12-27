@@ -11,7 +11,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RotateCw, GripVertical } from 'lucide-react';
+import { RotateCw, GripVertical, Info, Shuffle } from 'lucide-react';
 import { RuleTemplateRow } from '@/types/database';
 import { SimpleGameInputModal } from '@/components/SimpleGameInputModal';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
@@ -35,6 +35,7 @@ export default function HomePage() {
     handleGroupChange,
     resetSetup,
     shuffleSeats,
+    rotateSeats,
     getAvailableMembersForSeat,
     isReadyToCreate,
     simpleGameGroupId,
@@ -165,6 +166,7 @@ export default function HomePage() {
   };
 
   const activeGames = games.filter((g) => g.status === 'in_progress');
+  const allSeatsSelected = selectedMembers.filter(Boolean).length === 4;
 
   const validateSelectedPlayers = (): boolean => {
     if (!selectedGroupId) {
@@ -328,9 +330,9 @@ export default function HomePage() {
 
       {showNewGameModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-slate-surface border-t sm:border border-slate-border rounded-t-md sm:rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[92dvh] overflow-y-auto">
+          <div className="w-full max-w-lg bg-slate-surface border-t sm:border border-slate-border rounded-t-md sm:rounded-md p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-border pb-3">
-              <h3 className="text-base font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
+              <h3 className="text-lg font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
                 新規対局の開始
               </h3>
               <div className="flex items-center gap-2">
@@ -341,129 +343,162 @@ export default function HomePage() {
                       resetSetup();
                       setSwapSourceIdx(null);
                     }}
-                    className="text-[11px] font-medium text-stats-muted hover:text-stats-text px-2.5 py-1 rounded-sm bg-slate-elevated border border-slate-border transition-colors cursor-pointer"
+                    className="h-9 px-3 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-xs font-semibold transition-colors cursor-pointer"
                   >
                     リセット
                   </button>
                 )}
                 <button
                   type="button"
+                  aria-label="閉じる"
                   onClick={() => {
                     setShowNewGameModal(false);
                     setSwapSourceIdx(null);
                   }}
-                  className="w-8 h-8 flex items-center justify-center rounded-sm bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-base font-medium transition-colors cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-stats-muted block mb-1.5">
-                対局グループ
-              </label>
-              <select
-                value={selectedGroupId}
-                onChange={(e) => handleGroupChange(e.target.value)}
-                className={`w-full h-10 bg-slate-bg border rounded-sm px-3 text-sm font-medium focus:outline-none focus:border-stats-accent ${
-                  !selectedGroupId
-                    ? 'border-stats-accent/60 text-stats-muted'
-                    : 'border-slate-border text-stats-text'
-                }`}
-              >
-                <option value="">グループを選択してください</option>
-                {groups
-                  .filter(
-                    (g) => g.display_id !== 'free' && g.group_name !== 'フリー対局'
-                  )
-                  .map((g) => (
-                    <option key={g.group_id} value={g.group_id}>
-                      {g.group_name}
-                    </option>
-                  ))}
-                <option value="free">フリー対局</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-stats-muted block mb-1.5">
-                対局ルール
-              </label>
-              <select
-                value={selectedRuleId}
-                disabled={!selectedGroupId}
-                onChange={(e) => setSelectedRuleId(e.target.value)}
-                className={`w-full h-10 bg-slate-bg border rounded-sm px-3 text-sm font-medium focus:outline-none focus:border-stats-accent ${
-                  !selectedGroupId
-                    ? 'border-slate-border-subtle text-stats-muted/50 cursor-not-allowed'
-                    : 'border-slate-border text-stats-text'
-                }`}
-              >
-                {!selectedGroupId && <option value="">先にグループを選択してください</option>}
-                {rules.map((r) => (
-                  <option key={r.rule_id} value={r.rule_id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              {selectedRuleId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const r = rules.find((item) => item.rule_id === selectedRuleId);
-                    if (r) setDetailModalRule(r);
-                  }}
-                  className="mt-1.5 text-[11px] font-medium text-stats-accent hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  ルール詳細を確認 &rarr;
-                </button>
-              )}
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-stats-muted block mb-1.5">
-                引き継ぎ用4桁PIN番号
-              </label>
-              <input
-                id="game-pin"
-                type="text"
-                pattern="[0-9]*"
-                inputMode="numeric"
-                maxLength={4}
-                value={gamePin}
-                onChange={(e) => setGamePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="4桁の数字 (例: 1234)"
-                className="w-full h-10 bg-slate-bg border border-slate-border rounded-sm px-3 text-sm text-stats-text font-mono tabular-nums font-semibold tracking-widest focus:outline-none focus:border-stats-accent"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-stats-muted">
-                  対局者
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="text-sm font-semibold text-stats-muted block mb-1.5">
+                  対局グループ
                 </label>
-                {selectedMembers.filter(Boolean).length === 4 && (
+                <select
+                  value={selectedGroupId}
+                  onChange={(e) => handleGroupChange(e.target.value)}
+                  className={`w-full h-11 bg-slate-bg border rounded-sm px-3 text-base font-medium focus:outline-none focus:border-stats-accent ${
+                    !selectedGroupId
+                      ? 'border-stats-accent/60 text-stats-muted'
+                      : 'border-slate-border text-stats-text'
+                  }`}
+                >
+                  <option value="">グループを選択してください</option>
+                  {groups
+                    .filter(
+                      (g) => g.display_id !== 'free' && g.group_name !== 'フリー対局'
+                    )
+                    .map((g) => (
+                      <option key={g.group_id} value={g.group_id}>
+                        {g.group_name}
+                      </option>
+                    ))}
+                  <option value="free">フリー対局</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-sm font-semibold text-stats-muted block mb-1.5">
+                  対局ルール
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedRuleId}
+                    disabled={!selectedGroupId}
+                    onChange={(e) => setSelectedRuleId(e.target.value)}
+                    className={`flex-1 min-w-0 h-11 bg-slate-bg border rounded-sm px-3 text-base font-medium focus:outline-none focus:border-stats-accent ${
+                      !selectedGroupId
+                        ? 'border-slate-border-subtle text-stats-muted/50 cursor-not-allowed'
+                        : 'border-slate-border text-stats-text'
+                    }`}
+                  >
+                    {!selectedGroupId && <option value="">先にグループを選択してください</option>}
+                    {rules.map((r) => (
+                      <option key={r.rule_id} value={r.rule_id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
+                    disabled={!selectedRuleId}
+                    onClick={() => {
+                      const r = rules.find((item) => item.rule_id === selectedRuleId);
+                      if (r) setDetailModalRule(r);
+                    }}
+                    title="ルール詳細を確認"
+                    aria-label="ルール詳細を確認"
+                    className={`w-11 h-11 shrink-0 rounded-sm border flex items-center justify-center transition-colors ${
+                      selectedRuleId
+                        ? 'bg-slate-elevated hover:bg-slate-border border-slate-border text-stats-accent cursor-pointer'
+                        : 'bg-slate-bg border-slate-border-subtle text-stats-muted/40 cursor-not-allowed'
+                    }`}
+                  >
+                    <Info className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-0.5">
+                <label htmlFor="game-pin" className="text-sm font-semibold text-stats-muted">
+                  引き継ぎ用4桁PIN番号
+                </label>
+                <input
+                  id="game-pin"
+                  type="text"
+                  pattern="[0-9]*"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={gamePin}
+                  onChange={(e) => setGamePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="1234"
+                  className="w-28 h-11 bg-slate-bg border border-slate-border rounded-sm px-3 text-base text-center text-stats-text font-mono tabular-nums font-semibold tracking-widest focus:outline-none focus:border-stats-accent"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-slate-border-subtle pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-semibold text-stats-muted">
+                  対局者
+                </label>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={!allSeatsSelected}
+                    onClick={() => {
+                      rotateSeats();
+                      setSwapSourceIdx(null);
+                    }}
+                    title="座順を1席送り（東→南→西→北→東）"
+                    aria-label="座順をローテーション"
+                    className={`w-10 h-10 rounded-sm border flex items-center justify-center transition-colors ${
+                      allSeatsSelected
+                        ? 'bg-slate-elevated hover:bg-slate-border border-slate-border text-stats-accent cursor-pointer'
+                        : 'bg-slate-bg border-slate-border-subtle text-stats-muted/40 cursor-not-allowed'
+                    }`}
+                  >
+                    <RotateCw className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!allSeatsSelected}
                     onClick={() => {
                       shuffleSeats();
                       setSwapSourceIdx(null);
                     }}
-                    className="text-[11px] text-stats-accent hover:underline font-medium cursor-pointer"
-                    title="4名の座順をランダムにシャッフルします"
+                    title="4名の座順をランダムにシャッフル"
+                    aria-label="4名の座順をシャッフル"
+                    className={`w-10 h-10 rounded-sm border flex items-center justify-center transition-colors ${
+                      allSeatsSelected
+                        ? 'bg-slate-elevated hover:bg-slate-border border-slate-border text-stats-accent cursor-pointer'
+                        : 'bg-slate-bg border-slate-border-subtle text-stats-muted/40 cursor-not-allowed'
+                    }`}
                   >
-                    シャッフル
+                    <Shuffle className="w-5 h-5" />
                   </button>
-                )}
+                </div>
               </div>
 
               {!selectedGroupId ? (
-                <div className="p-4 bg-slate-bg rounded-sm border border-slate-border text-center text-xs text-stats-muted">
+                <div className="p-4 bg-slate-bg rounded-sm border border-slate-border text-center text-sm text-stats-muted">
                   対局グループを選択すると、メンバー選択肢が表示されます
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   {['東家 (起家)', '南家', '西家', '北家'].map((seatLabel, idx) => {
                     const availableMembers = getAvailableMembersForSeat(idx);
                     const isDragging = dragSourceIdx === idx;
@@ -474,7 +509,7 @@ export default function HomePage() {
                       <div
                         key={idx}
                         data-seat-idx={idx}
-                        className={`flex flex-col gap-1.5 p-2 rounded-sm border transition-all ${
+                        className={`flex flex-col gap-1.5 p-2.5 rounded-sm border transition-all ${
                           isDragging
                             ? 'opacity-40 border-stats-accent scale-[0.98]'
                             : isDropTarget
@@ -489,16 +524,16 @@ export default function HomePage() {
                           onPointerMove={handlePointerMove}
                           onPointerUp={(e) => handlePointerUp(e, idx)}
                           onPointerCancel={handlePointerCancel}
-                          className="h-7 flex items-center justify-between px-1 rounded-sm cursor-grab active:cursor-grabbing select-none touch-none hover:bg-slate-elevated/60 transition-colors"
+                          className="h-7 flex items-center justify-between px-0.5 rounded-sm cursor-grab active:cursor-grabbing select-none touch-none hover:bg-slate-elevated/60 transition-colors"
                         >
                           <div className="flex items-center gap-1.5">
                             <GripVertical
-                              className={`w-3.5 h-3.5 ${
+                              className={`w-4 h-4 shrink-0 ${
                                 isSelected ? 'text-stats-accent' : 'text-stats-muted'
                               }`}
                             />
                             <span
-                              className={`text-xs font-medium ${
+                              className={`text-sm font-semibold whitespace-nowrap ${
                                 isSelected ? 'text-stats-accent' : 'text-stats-muted'
                               }`}
                             >
@@ -506,7 +541,7 @@ export default function HomePage() {
                             </span>
                           </div>
                           {isSelected && (
-                            <span className="text-[10px] text-stats-accent font-medium bg-slate-bg border border-stats-accent/50 px-1.5 py-0.5 rounded-sm">
+                            <span className="text-[11px] text-stats-accent font-semibold bg-slate-bg border border-stats-accent/50 px-1.5 py-0.5 rounded-sm shrink-0">
                               入替元
                             </span>
                           )}
@@ -521,7 +556,7 @@ export default function HomePage() {
                             setSwapSourceIdx(null);
                           }}
                           onPointerDown={(e) => e.stopPropagation()}
-                          className={`h-10 bg-slate-surface border rounded-sm px-2 text-xs font-medium focus:outline-none focus:border-stats-accent ${
+                          className={`w-full h-11 bg-slate-surface border rounded-sm px-2.5 text-base font-semibold focus:outline-none focus:border-stats-accent ${
                             selectedMembers[idx]
                               ? 'border-slate-border text-stats-text'
                               : 'border-slate-border-subtle text-stats-muted'
@@ -541,13 +576,13 @@ export default function HomePage() {
               )}
             </div>
 
-            <div className="flex flex-col gap-2 pt-2 border-t border-slate-border">
+            <div className="flex flex-col gap-2 pt-3 border-t border-slate-border">
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={!isReadyToCreate}
                   onClick={handleStartSimpleGame}
-                  className={`flex-1 h-11 rounded-sm text-xs font-semibold transition-colors border ${
+                  className={`flex-[2] h-12 rounded-sm text-sm font-semibold whitespace-nowrap transition-colors border ${
                     isReadyToCreate
                       ? 'bg-slate-elevated hover:bg-slate-border border-stats-accent/70 text-stats-accent cursor-pointer'
                       : 'bg-slate-bg text-stats-muted/50 border-slate-border-subtle cursor-not-allowed'
@@ -559,7 +594,7 @@ export default function HomePage() {
                   type="button"
                   disabled={creating || !isReadyToCreate}
                   onClick={handleCreateGame}
-                  className={`flex-2 h-11 rounded-sm text-xs font-semibold transition-colors ${
+                  className={`flex-[3] h-12 rounded-sm text-base font-bold whitespace-nowrap transition-colors ${
                     isReadyToCreate && !creating
                       ? 'bg-rose-700 hover:bg-rose-600 text-white border border-rose-500/40 cursor-pointer'
                       : 'bg-slate-bg text-stats-muted/50 border border-slate-border-subtle cursor-not-allowed'
@@ -571,7 +606,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setShowNewGameModal(false)}
-                className="w-full h-9 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-xs font-medium transition-colors cursor-pointer"
+                className="w-full h-10 rounded-sm bg-slate-bg hover:bg-slate-elevated border border-slate-border text-stats-muted hover:text-stats-text text-sm font-medium transition-colors cursor-pointer"
               >
                 キャンセル
               </button>
