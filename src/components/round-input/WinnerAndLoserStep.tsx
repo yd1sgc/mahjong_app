@@ -210,7 +210,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
         <button
           type="button"
           onClick={() => onSelectWinType('ron')}
-          className={`h-11 rounded-lg font-black text-sm transition-all flex items-center justify-center ${
+          className={`h-11 rounded-lg font-black text-base transition-all flex items-center justify-center ${
             winType === 'ron'
               ? 'bg-rose-600 text-white shadow-md'
               : 'text-neutral-400 hover:text-white'
@@ -221,7 +221,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
         <button
           type="button"
           onClick={() => onSelectWinType('tsumo')}
-          className={`h-11 rounded-lg font-black text-sm transition-all flex items-center justify-center ${
+          className={`h-11 rounded-lg font-black text-base transition-all flex items-center justify-center ${
             winType === 'tsumo'
               ? 'bg-cyan-600 text-white shadow-md'
               : 'text-neutral-400 hover:text-white'
@@ -233,7 +233,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
           <button
             type="button"
             onClick={() => onSelectWinType('multi_ron')}
-            className={`h-11 rounded-lg font-black text-sm transition-all flex items-center justify-center ${
+            className={`h-11 rounded-lg font-black text-base transition-all flex items-center justify-center ${
               winType === 'multi_ron'
                 ? 'bg-amber-600 text-white shadow-md'
                 : 'text-neutral-400 hover:text-white'
@@ -258,11 +258,11 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
         {/* ─── 和了者選択エリア ─── */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-neutral-300">
+            <span className="text-sm font-black text-neutral-300">
               {winType === 'multi_ron' ? '和了者（2〜3名）' : '和了者'}
             </span>
             {winType === 'multi_ron' && (
-              <span className="text-[11px] text-amber-400 font-bold">
+              <span className="text-xs text-amber-400 font-bold">
                 {multiWinners.length}名選択中
               </span>
             )}
@@ -306,7 +306,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
                 dealerStyle = 'bg-rose-600 text-white shadow-sm opacity-40';
               } else {
                 btnStyle =
-                  'border border-neutral-800 bg-neutral-900 hover:bg-neutral-850 text-neutral-300 z-10';
+                  'border border-[#333333] bg-[#111111] hover:bg-[#1c1c1c] text-neutral-300 z-10';
                 nameStyle = 'text-neutral-100 font-black';
                 seatStyle = 'text-neutral-500';
                 dealerStyle = 'bg-rose-600 text-white shadow-sm';
@@ -358,7 +358,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
           }`}
           aria-hidden={winType === 'tsumo'}
         >
-          <span className="text-xs font-black text-neutral-300">放銃者</span>
+          <span className="text-sm font-black text-neutral-300">放銃者</span>
           <div className="grid grid-cols-2 gap-2">
             {players.map((p, idx) => {
               const isSelected = loser === p;
@@ -395,7 +395,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
                 dealerStyle = 'bg-rose-600 text-white shadow-sm opacity-40';
               } else {
                 btnStyle =
-                  'border border-neutral-800 bg-neutral-900 hover:bg-neutral-850 text-neutral-300 z-10';
+                  'border border-[#333333] bg-[#111111] hover:bg-[#1c1c1c] text-neutral-300 z-10';
                 nameStyle = 'text-neutral-100 font-black';
                 seatStyle = 'text-neutral-500';
                 dealerStyle = 'bg-rose-600 text-white shadow-sm';
@@ -442,7 +442,7 @@ export const WinnerAndLoserStep: React.FC<WinnerAndLoserStepProps> = ({
           type="button"
           disabled={!canProceed}
           onClick={onNext}
-          className={`w-full h-13 rounded-xl font-black text-sm shadow-md transition-all flex items-center justify-center ${
+          className={`w-full h-13 rounded-xl font-black text-base shadow-md transition-all flex items-center justify-center ${
             canProceed
               ? 'bg-white hover:bg-neutral-200 active:scale-[0.99] text-black cursor-pointer'
               : 'bg-neutral-850 text-neutral-600 cursor-not-allowed border border-neutral-800'

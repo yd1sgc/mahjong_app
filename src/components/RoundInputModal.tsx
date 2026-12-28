@@ -75,6 +75,7 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
   if (!isOpen) return null;
 
   const { winType, winner, loser, han, fu, tenpai, chomboPlayer, multiWinners = [], ryukyokuType = 'kyushu' } = draft;
+  const isWinFlow = winType === 'ron' || winType === 'tsumo' || winType === 'multi_ron';
   const isDealerWinner = winner === currentDealer;
 
   // 単一和了時の素点計算
@@ -232,26 +233,45 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xs">
       <div className="w-full max-w-lg bg-neutral-900 border-t sm:border border-neutral-800 rounded-t-2xl sm:rounded-2xl p-4 shadow-2xl flex flex-col gap-3.5 max-h-[94dvh] overflow-y-auto">
         {/* モーダルヘッダー */}
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-base font-black text-white">
-              {winType === 'ron' || winType === 'tsumo' || winType === 'multi_ron'
-                ? '和了入力'
-                : winType === 'ryukyoku' || winType === 'mid_ryukyoku'
-                ? '流局入力'
-                : 'チョンボ入力'}
+        <div className="flex items-center justify-between border-b border-neutral-800 pb-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {!isWinFlow && (
+              <span className="text-base font-black text-white shrink-0">
+                {winType === 'ryukyoku' || winType === 'mid_ryukyoku' ? '流局' : 'チョンボ'}
+              </span>
+            )}
+            <span className="text-lg font-black text-white tracking-tight shrink-0">
+              {roundName}
             </span>
-            <span className="text-xs font-bold text-neutral-400">
-              {roundName} {honba}本場 (供託{riichiSticks}本)
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={
+                  honba > 0
+                    ? 'px-2 py-0.5 rounded-md text-xs font-bold font-mono bg-[#262626] border border-[#525252] text-white'
+                    : 'px-2 py-0.5 rounded-md text-xs font-bold font-mono bg-[#141414] border border-[#262626] text-[#666666]'
+                }
+              >
+                {honba}本場
+              </span>
+              <span
+                className={
+                  riichiSticks > 0
+                    ? 'px-2 py-0.5 rounded-md text-xs font-bold font-mono bg-[#262626] border border-[#525252] text-white'
+                    : 'px-2 py-0.5 rounded-md text-xs font-bold font-mono bg-[#141414] border border-[#262626] text-[#666666]'
+                }
+              >
+                供託{riichiSticks}
+              </span>
+            </div>
           </div>
           <button
             type="button"
+            aria-label="閉じる"
             onClick={() => {
               onClearDraft?.();
               onClose();
             }}
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 hover:bg-neutral-750 text-neutral-300 font-bold transition-colors"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg bg-[#262626] hover:bg-[#333333] border border-[#3a3a3a] text-[#d4d4d4] font-bold transition-colors cursor-pointer"
           >
             ✕
           </button>

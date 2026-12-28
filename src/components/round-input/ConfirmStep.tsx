@@ -29,6 +29,14 @@ interface ConfirmStepProps {
   fu?: number;
 }
 
+function formatHanFu(han: number, fu: number): string {
+  if (han >= 13) {
+    const mult = Math.floor(han / 13);
+    return mult > 1 ? `${mult}倍役満` : '役満';
+  }
+  return `${han}翻${fu}符`;
+}
+
 export const ConfirmStep: React.FC<ConfirmStepProps> = ({
   winner,
   loser,
@@ -62,177 +70,171 @@ export const ConfirmStep: React.FC<ConfirmStepProps> = ({
     ? multiWinners.reduce((sum, w) => sum + w.score + honbaPt, 0)
     : 0;
 
+  const tsumoPayers = isTsumo ? players.filter((p) => p !== winner) : [];
+  const hanFuLabel = formatHanFu(han, fu);
+
   return (
     <div className="flex flex-col gap-2.5">
       {/* ─── CASE 1: 通常ロン和了 ─── */}
       {winType === 'ron' && (
-        <div className="flex flex-col gap-2">
-          {/* 放銃者 ➔ 和了者 関係カード */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 flex items-center justify-between">
-            <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-neutral-500">放銃者</span>
-              <span className="text-sm font-black text-neutral-200">{loser}</span>
-            </div>
-            <div className="flex flex-col items-center px-2">
-              <span className="text-[9px] font-mono text-neutral-500 font-bold">RON</span>
-              <svg className="w-6 h-3.5 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        <div className="flex flex-col gap-2.5">
+          {/* 主情報カード: 放銃者の実支払額に集中 */}
+          <div className="bg-[#1f1f1f] border border-[#4a4a4a] rounded-xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#333333]">
+              <span className="text-base font-black text-[#e5e5e5] truncate">{loser}</span>
+              <svg
+                className="w-5 h-3.5 text-[#8a8a8a] shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
-            </div>
-            <div className="flex flex-col items-end">
-              <span className="text-[10px] font-bold text-neutral-500">和了者</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black text-white">{winner}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-base font-black text-white">{winner}</span>
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                    isWinnerDealer ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-neutral-300'
+                  className={`text-[11px] font-black px-1.5 py-0.5 rounded leading-none ${
+                    isWinnerDealer ? 'bg-rose-600 text-white' : 'bg-[#262626] text-[#a3a3a3]'
                   }`}
                 >
                   {isWinnerDealer ? '親' : '子'}
                 </span>
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#262626] border border-[#3d3d3d] text-[#d4d4d4] leading-none">
+                  ロン
+                </span>
               </div>
+            </div>
+
+            <div className="flex flex-col items-center gap-1 py-1">
+              <div className="flex items-baseline gap-1">
+                <span className="text-4xl font-black font-mono text-white tabular-nums tracking-tight leading-none">
+                  {(baseScore + honbaPt).toLocaleString()}
+                </span>
+                <span className="text-sm font-bold text-[#a3a3a3]">点</span>
+              </div>
+              <span className="text-xs font-mono text-[#8a8a8a] pt-1">
+                {hanFuLabel} {baseScore.toLocaleString()}
+                {honba > 0 ? ` ＋ ${honba}本場 ${honbaPt.toLocaleString()}` : ''}
+              </span>
             </div>
           </div>
 
-          {/* 明細カード（レシート型） */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-xs pb-1 border-b border-neutral-850">
-              <span className="text-neutral-400 font-bold">素点 ({han}翻{fu}符)</span>
-              <span className="font-mono text-white font-black text-sm">{baseScore}</span>
+          {/* 副情報バー: 供託あり時のみ控えめに表示 */}
+          {riichiSticks > 0 && (
+            <div className="bg-[#0d0d0d] border border-[#262626] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#8a8a8a] font-medium truncate">
+                供託{riichiSticks}本 (+{riichiPt.toLocaleString()}) 込
+              </span>
+              <span className="text-sm font-bold text-[#cccccc] font-mono tabular-nums shrink-0">
+                {totalReceive.toLocaleString()}点
+              </span>
             </div>
-            {honba > 0 && (
-              <div className="flex items-center justify-between text-xs pb-1 border-b border-neutral-850">
-                <span className="text-neutral-400 font-bold">本場 ({honba}本場)</span>
-                <span className="font-mono text-neutral-200 font-bold">+{honbaPt}</span>
-              </div>
-            )}
-            {riichiSticks > 0 && (
-              <div className="flex items-center justify-between text-xs pb-1 border-b border-neutral-850">
-                <span className="text-neutral-400 font-bold">立直供託 ({riichiSticks}本)</span>
-                <span className="font-mono text-neutral-200 font-bold">+{riichiPt}</span>
-              </div>
-            )}
-
-            {/* 収支対比 */}
-            <div className="pt-1 flex flex-col gap-1">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-black text-white">{winner} の受取</span>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-black font-mono text-amber-300 tracking-tight">
-                    {totalReceive}
-                  </span>
-                  <span className="text-xs font-bold text-amber-300/80">点</span>
-                </div>
-              </div>
-              <div className="flex items-baseline justify-between text-neutral-400 text-xs pt-1 border-t border-neutral-900 font-mono">
-                <span className="text-[11px] font-bold text-neutral-500">{loser} の支払 (供託除く)</span>
-                <span className="font-bold text-neutral-300">-( {baseScore + honbaPt} 点 )</span>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* ─── CASE 2: ツモ和了 ─── */}
       {winType === 'tsumo' && (
-        <div className="flex flex-col gap-2">
-          {/* 和了者カード */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-black text-white">{winner}</span>
+        <div className="flex flex-col gap-2.5">
+          {/* 上部メタ行 */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-base font-black text-white truncate">{winner}</span>
               <span
-                className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                  isWinnerDealer ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-neutral-300'
+                className={`text-[11px] font-black px-1.5 py-0.5 rounded leading-none ${
+                  isWinnerDealer ? 'bg-rose-600 text-white' : 'bg-[#262626] text-[#a3a3a3]'
                 }`}
               >
                 {isWinnerDealer ? '親' : '子'}
               </span>
-              <span className="text-xs font-bold text-neutral-400">ツモ</span>
+              <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#262626] border border-[#3d3d3d] text-[#d4d4d4] leading-none">
+                ツモ
+              </span>
             </div>
-            <span className="text-xs font-mono font-bold text-neutral-300">
-              {han}翻{fu}符
+            <span className="text-xs font-mono font-bold text-[#a3a3a3] shrink-0">
+              {hanFuLabel}
             </span>
           </div>
 
-          {/* 支払内訳明細 */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 flex flex-col gap-1.5">
-            <div className="text-[10px] font-bold text-neutral-500 mb-0.5">
-              各自の支払 {honba > 0 ? `(${honba}本場 各+${honbaPerPlayer}点加算済)` : ''}
-            </div>
-
-            {/* プレイヤーごとの支払い表示 */}
-            {players
-              .filter((p) => p !== winner)
-              .map((p) => {
-                const isPDealer = p === currentDealer;
-                const basePay = isPDealer ? scoreCalc.dealerPay : scoreCalc.nonDealerPay;
-                const totalPay = basePay + honbaPerPlayer;
-
-                return (
-                  <div
-                    key={p}
-                    className="flex items-center justify-between text-xs py-0.5 border-b border-neutral-850"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-neutral-300">{p}</span>
-                      <span
-                        className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                          isPDealer ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-neutral-400'
-                        }`}
-                      >
-                        {isPDealer ? '親' : '子'}
-                      </span>
-                    </div>
-                    <span className="font-mono text-neutral-200 font-bold">
-                      {totalPay}{' '}
-                      {honba > 0 && (
-                        <span className="text-[10px] text-neutral-500 font-normal">
-                          ({basePay}+{honbaPerPlayer})
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-
-            {/* 立直供託 */}
-            {riichiSticks > 0 && (
-              <div className="flex items-center justify-between text-xs text-neutral-400 font-mono pt-0.5">
-                <span>立直供託 ({riichiSticks}本)</span>
-                <span className="font-bold text-neutral-200">+{riichiPt}点</span>
+          {/* 主情報カード: 各自の実支払額3行に集中 */}
+          <div className="bg-[#1f1f1f] border border-[#4a4a4a] rounded-xl p-3.5 flex flex-col gap-1">
+            {honba > 0 && (
+              <div className="text-xs font-bold text-[#a3a3a3] pb-1.5 border-b border-[#333333]">
+                {honba}本場 (+{honbaPerPlayer.toLocaleString()}) 込
               </div>
             )}
 
-            {/* 受取総点 */}
-            <div className="flex items-baseline justify-between pt-1 border-t border-neutral-800">
-              <span className="text-xs font-black text-white">受取総点</span>
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-black font-mono text-amber-300 tracking-tight">
-                  {totalReceive}
-                </span>
-                <span className="text-xs font-bold text-amber-300/80">点</span>
-              </div>
-            </div>
+            {tsumoPayers.map((p, idx) => {
+              const isPDealer = p === currentDealer;
+              const basePay = isPDealer ? scoreCalc.dealerPay : scoreCalc.nonDealerPay;
+              const totalPay = basePay + honbaPerPlayer;
+              const borderCls = idx < tsumoPayers.length - 1 ? 'border-b border-[#303030]' : '';
+
+              return (
+                <div key={p} className={`flex items-center justify-between py-1.5 ${borderCls}`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-base font-black text-white truncate">{p}</span>
+                    <span
+                      className={`text-[11px] font-black px-1.5 py-0.5 rounded leading-none ${
+                        isPDealer ? 'bg-rose-600 text-white' : 'bg-[#262626] text-[#a3a3a3]'
+                      }`}
+                    >
+                      {isPDealer ? '親' : '子'}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1 shrink-0">
+                    <span className="text-3xl font-black font-mono text-white tabular-nums leading-none">
+                      {totalPay.toLocaleString()}
+                    </span>
+                    <span className="text-xs font-bold text-[#8a8a8a]">点</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 副情報バー: 受取合計は控えめに表示 */}
+          <div className="bg-[#0d0d0d] border border-[#262626] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+            <span className="text-[#8a8a8a] font-medium truncate">
+              {riichiSticks > 0
+                ? `合計（供託${riichiSticks}本 +${riichiPt.toLocaleString()}）`
+                : '合計'}
+            </span>
+            <span className="text-sm font-bold text-[#cccccc] font-mono tabular-nums shrink-0">
+              {totalReceive.toLocaleString()}点
+            </span>
           </div>
         </div>
       )}
 
       {/* ─── CASE 3: ダブロン ─── */}
       {isMulti && (
-        <div className="flex flex-col gap-2">
-          {/* 放銃者カード */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 flex items-center justify-between">
-            <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-neutral-500">放銃者</span>
-              <span className="text-sm font-black text-white">{loser}</span>
+        <div className="flex flex-col gap-2.5">
+          {/* 主情報カード: 放銃者の総支払額に集中 */}
+          <div className="bg-[#1f1f1f] border border-[#4a4a4a] rounded-xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#333333]">
+              <span className="text-base font-black text-[#e5e5e5] truncate">{loser}</span>
+              <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#262626] border border-[#3d3d3d] text-[#d4d4d4] leading-none shrink-0">
+                ダブロン
+              </span>
             </div>
-            <div className="flex flex-col items-end font-mono">
-              <span className="text-[10px] text-neutral-500 font-bold">放銃総支払 (本場込)</span>
-              <span className="text-base font-black text-white">-{multiTotalPayment}点</span>
+            <div className="flex flex-col items-center gap-1 py-1">
+              <div className="flex items-baseline gap-1">
+                <span className="text-4xl font-black font-mono text-white tabular-nums tracking-tight leading-none">
+                  {multiTotalPayment.toLocaleString()}
+                </span>
+                <span className="text-sm font-bold text-[#a3a3a3]">点</span>
+              </div>
+              {honba > 0 && (
+                <span className="text-xs font-mono text-[#8a8a8a] pt-1">
+                  {honba}本場 +{honbaPt.toLocaleString()}×{multiWinners.length} 込
+                </span>
+              )}
             </div>
           </div>
 
-          {/* 各和了者の受取内訳 */}
+          {/* 副情報カード: 各和了者の受取内訳 */}
           {multiWinners.map((w) => {
             const isClosest = w.winner === closestWinner;
             const myKyotaku = isClosest ? riichiPt : 0;
@@ -242,32 +244,32 @@ export const ConfirmStep: React.FC<ConfirmStepProps> = ({
             return (
               <div
                 key={w.winner}
-                className="bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 flex flex-col gap-1"
+                className="bg-[#0d0d0d] border border-[#262626] rounded-xl px-3.5 py-2.5 flex flex-col gap-1"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-black text-white">{w.winner}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm font-black text-white truncate">{w.winner}</span>
                     <span
-                      className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                        isWD ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-neutral-300'
+                      className={`text-[11px] font-black px-1.5 py-0.5 rounded leading-none ${
+                        isWD ? 'bg-rose-600 text-white' : 'bg-[#262626] text-[#a3a3a3]'
                       }`}
                     >
                       {isWD ? '親' : '子'}
                     </span>
                     {isClosest && riichiSticks > 0 && (
-                      <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-300 border border-neutral-700">
+                      <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#262626] text-[#cccccc] border border-[#3d3d3d] leading-none shrink-0">
                         上家取り
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-base font-black text-amber-300">
-                    {myTotal}
-                    <span className="text-xs font-normal text-amber-300/80 ml-0.5">点</span>
+                  <span className="text-base font-bold font-mono text-[#cccccc] tabular-nums shrink-0">
+                    {myTotal.toLocaleString()}点
                   </span>
                 </div>
-                <div className="text-[10px] font-mono text-neutral-400 pt-1 border-t border-neutral-850">
-                  素点 {w.score} + 本場 {honbaPt}
-                  {isClosest && riichiPt > 0 ? ` + 供託 ${riichiPt}` : ''}
+                <div className="text-xs font-mono text-[#8a8a8a]">
+                  素点 {w.score.toLocaleString()}
+                  {honba > 0 ? ` ＋ 本場 ${honbaPt.toLocaleString()}` : ''}
+                  {isClosest && riichiPt > 0 ? ` ＋ 供託 ${riichiPt.toLocaleString()}` : ''}
                 </div>
               </div>
             );
@@ -276,19 +278,19 @@ export const ConfirmStep: React.FC<ConfirmStepProps> = ({
       )}
 
       {/* ─── 操作ボタン（次局へ確定: 赤色化） ─── */}
-      <div className="flex flex-col gap-1.5 pt-1">
+      <div className="flex flex-col gap-2 pt-2">
         <button
           type="button"
           disabled={submitting}
           onClick={onCommit}
-          className="w-full h-12 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] disabled:opacity-40 text-white font-black text-sm shadow-md transition-all flex items-center justify-center cursor-pointer"
+          className="w-full h-[52px] rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] disabled:opacity-40 text-white font-black text-base shadow-md transition-all flex items-center justify-center cursor-pointer"
         >
           {submitting ? '記録中...' : '和了を確定して次局へ →'}
         </button>
         <button
           type="button"
           onClick={onBack}
-          className="w-full py-1 text-center text-xs font-bold text-neutral-500 hover:text-white transition-colors cursor-pointer"
+          className="w-full h-10 rounded-xl bg-[#1a1a1a] hover:bg-[#262626] border border-[#333333] text-[#a3a3a3] hover:text-white font-bold text-sm transition-colors flex items-center justify-center cursor-pointer"
         >
           ← 点数選択に戻る
         </button>
