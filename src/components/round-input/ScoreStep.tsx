@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { WinType, MultiWinnerDraft } from '@/types/mahjong';
 import { calculateScore } from '@/lib/mahjong/calc';
 import {
@@ -19,6 +20,98 @@ import {
   FU_OPTIONS,
 } from '@/lib/mahjong/presets';
 import { YakumanSelectModal } from './YakumanSelectModal';
+
+const HAN_BUTTON_STYLE: Record<number, { card: string; sub: string }> = {
+  1: { card: 'bg-[#111111] hover:bg-[#1c1c1c] border-[#262626]', sub: 'text-[#8a8a8a]' },
+  2: { card: 'bg-[#151515] hover:bg-[#202020] border-[#333333]', sub: 'text-[#a3a3a3]' },
+  3: { card: 'bg-[#1a1a1a] hover:bg-[#252525] border-[#454545]', sub: 'text-[#c4c4c4]' },
+  4: { card: 'bg-[#202020] hover:bg-[#2b2b2b] border-[#5c5c5c]', sub: 'text-[#e5e5e5]' },
+};
+
+const HIGH_TIER_STYLE: { card: string; sub: string }[] = [
+  { card: 'bg-[#161616] hover:bg-[#222222] border-[#333333]', sub: 'text-[#b3b3b3]' },
+  { card: 'bg-[#1c1c1c] hover:bg-[#282828] border-[#4a4a4a]', sub: 'text-[#d4d4d4]' },
+  { card: 'bg-[#242424] hover:bg-[#303030] border-[#666666]', sub: 'text-white' },
+];
+
+function formatSingleNumberLabel(raw: string): string {
+  const num = Number(raw);
+  return Number.isFinite(num) ? num.toLocaleString() : raw;
+}
+
+function renderPresetScore(pointsLabel: string) {
+  if (pointsLabel.includes('/')) {
+    return (
+      <span className="text-[17px] font-black font-mono text-white tracking-tighter leading-none whitespace-nowrap tabular-nums">
+        {pointsLabel}
+      </span>
+    );
+  }
+  if (pointsLabel.endsWith('オール')) {
+    const formatted = formatSingleNumberLabel(pointsLabel.replace('オール', ''));
+    return (
+      <div className="flex items-baseline justify-center gap-0.5 leading-none whitespace-nowrap">
+        <span className="text-[21px] font-black font-mono text-white tracking-tighter tabular-nums">
+          {formatted}
+        </span>
+        <span className="text-[11px] font-bold text-[#a3a3a3]">オール</span>
+      </div>
+    );
+  }
+  return (
+    <span className="text-[26px] font-black font-mono text-white tracking-tighter leading-none whitespace-nowrap tabular-nums">
+      {formatSingleNumberLabel(pointsLabel)}
+    </span>
+  );
+}
+
+function renderHighPresetScore(pointsLabel: string) {
+  if (pointsLabel.includes('/')) {
+    return (
+      <span className="text-[15px] font-black font-mono text-white tracking-tighter leading-none whitespace-nowrap tabular-nums">
+        {pointsLabel}
+      </span>
+    );
+  }
+  if (pointsLabel.endsWith('オール')) {
+    const formatted = formatSingleNumberLabel(pointsLabel.replace('オール', ''));
+    return (
+      <div className="flex items-baseline justify-center gap-0.5 leading-none whitespace-nowrap">
+        <span className="text-[19px] font-black font-mono text-white tracking-tighter tabular-nums">
+          {formatted}
+        </span>
+        <span className="text-[11px] font-bold text-[#a3a3a3]">オール</span>
+      </div>
+    );
+  }
+  return (
+    <span className="text-[24px] font-black font-mono text-white tracking-tighter leading-none whitespace-nowrap tabular-nums">
+      {formatSingleNumberLabel(pointsLabel)}
+    </span>
+  );
+}
+
+function renderWinTypeBadge(winType: WinType) {
+  if (winType === 'tsumo') {
+    return (
+      <span className="text-xs font-black px-2 py-0.5 rounded bg-cyan-600 text-white shrink-0">
+        ツモ
+      </span>
+    );
+  }
+  if (winType === 'multi_ron') {
+    return (
+      <span className="text-xs font-black px-2 py-0.5 rounded bg-amber-600 text-white shrink-0">
+        ダブロン
+      </span>
+    );
+  }
+  return (
+    <span className="text-xs font-black px-2 py-0.5 rounded bg-rose-600 text-white shrink-0">
+      ロン
+    </span>
+  );
+}
 
 interface ScoreStepProps {
   winner: string | null;
@@ -135,12 +228,16 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
     multiWinners.length >= 2 &&
     multiWinners.every((w) => w.score > 0);
 
+  const normalPresets = presets3x4.slice(0, 9);
+  const manganPreset = presets3x4[9];
+  const hanemanPreset = presets3x4[10];
+
   return (
     <div className="flex flex-col gap-3">
-      {/* ─── ヘッダー（和了者を最大強調・冗長文全廃） ─── */}
+      {/* ─── ヘッダー（和了者を最大強調・種別バッジ明示） ─── */}
       <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg font-black text-white tracking-tight truncate">
+          <span className="text-xl font-black text-white tracking-tight truncate">
             {currentTargetWinner}
           </span>
           {isTargetDealer ? (
@@ -148,15 +245,16 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
               親
             </span>
           ) : (
-            <span className="text-xs font-black px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700 shrink-0">
+            <span className="text-xs font-black px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
               子
             </span>
           )}
+          {renderWinTypeBadge(winType)}
         </div>
         <button
           type="button"
           onClick={onBack}
-          className="text-xs px-3 py-1.5 rounded-lg bg-neutral-850 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-750 font-bold flex items-center gap-1 transition-colors shrink-0"
+          className="text-xs px-3 py-1.5 rounded-lg bg-neutral-850 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-neutral-750 font-bold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
         >
           ← 戻る
         </button>
@@ -204,44 +302,69 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
         </div>
       )}
 
-      {/* ─── 3x4 グリッド (11枠 + その他1枠 = 計12枠) ─── */}
-      <div className="grid grid-cols-3 gap-2 py-0.5">
-        {presets3x4.map((preset) => {
-          const isSlash = preset.pointsLabel.includes('/');
-          return (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => handleSelectPreset(preset)}
-              className="h-16 rounded-xl bg-neutral-900 hover:bg-neutral-850 active:bg-white active:text-black border border-neutral-800 text-neutral-100 flex flex-col items-center justify-center transition-all touch-manipulation shadow-sm px-1"
-            >
-              <span
-                className={`font-black font-mono leading-tight tracking-tight text-white whitespace-nowrap ${
-                  isSlash ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
-                }`}
+      {/* ─── 通常打点 (3x3) ＋ 区切り線 ＋ 満貫・跳満・その他 (3x1) ─── */}
+      <div className="flex flex-col gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
+          {normalPresets.map((preset) => {
+            const style = HAN_BUTTON_STYLE[preset.han] ?? HAN_BUTTON_STYLE[1];
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => handleSelectPreset(preset)}
+                className={`h-[72px] rounded-xl border active:bg-white active:text-black flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer ${style.card}`}
               >
-                {preset.pointsLabel}
-              </span>
-              <span className="text-[11px] font-bold text-neutral-400 mt-0.5 whitespace-nowrap">
-                {preset.hanFuLabel}
+                {renderPresetScore(preset.pointsLabel)}
+                <span
+                  className={`text-[13px] font-bold leading-none whitespace-nowrap ${style.sub}`}
+                >
+                  {preset.hanFuLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="border-t border-neutral-800" />
+
+        <div className="grid grid-cols-3 gap-2">
+          {manganPreset && (
+            <button
+              type="button"
+              onClick={() => handleSelectPreset(manganPreset)}
+              className="h-[72px] rounded-xl bg-[#221d13] hover:bg-[#2d2618] active:bg-white active:text-black border border-[#d4a843]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer"
+            >
+              {renderPresetScore(manganPreset.pointsLabel)}
+              <span className="text-[13px] font-black leading-none whitespace-nowrap text-[#d4a843]">
+                {manganPreset.hanFuLabel}
               </span>
             </button>
-          );
-        })}
+          )}
 
-        {/* 12番目の枠: 倍満〜 / その他 */}
-        <button
-          type="button"
-          onClick={() => setShowHighOrCustomModal(true)}
-          className="h-16 rounded-xl bg-neutral-850 hover:bg-neutral-800 active:bg-white active:text-black border border-neutral-750 text-neutral-200 font-black flex flex-col items-center justify-center transition-all touch-manipulation shadow-sm px-1"
-        >
-          <span className="text-sm font-black text-neutral-200 whitespace-nowrap">
-            倍満〜 / その他
-          </span>
-          <span className="text-[10px] font-bold text-neutral-400 mt-0.5 whitespace-nowrap">
-            翻・符手動計算
-          </span>
-        </button>
+          {hanemanPreset && (
+            <button
+              type="button"
+              onClick={() => handleSelectPreset(hanemanPreset)}
+              className="h-[72px] rounded-xl bg-[#24161a] hover:bg-[#301c22] active:bg-white active:text-black border border-[#e56b73]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer"
+            >
+              {renderPresetScore(hanemanPreset.pointsLabel)}
+              <span className="text-[13px] font-black leading-none whitespace-nowrap text-[#e56b73]">
+                {hanemanPreset.hanFuLabel}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowHighOrCustomModal(true)}
+            className="h-[72px] rounded-xl bg-[#1a1a1a] hover:bg-[#242424] active:bg-white active:text-black border border-dashed border-[#525252] flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer"
+          >
+            <SlidersHorizontal className="w-5 h-5 text-[#c4c4c4] shrink-0" />
+            <span className="text-[13px] font-black text-[#e5e5e5] leading-none whitespace-nowrap">
+              倍満〜/その他
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* ─── ダブロン時: 全員選択完了後の次へボタン ─── */}
@@ -265,27 +388,29 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
       {/* ─── モーダル: 倍満以上 ＆ 翻・符手動計算 ─── */}
       {showHighOrCustomModal && (
         <div className="fixed inset-0 z-60 bg-black/85 backdrop-blur-xs flex items-center justify-center p-3">
-          <div className="w-full max-w-sm bg-neutral-900 border border-neutral-750 rounded-2xl p-4 flex flex-col gap-3 shadow-2xl">
-            {/* ヘッダー: 和了者名 ＋ 親/子バッジ */}
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-base font-black text-white tracking-tight">
+          <div className="w-full max-w-md bg-neutral-900 border border-neutral-750 rounded-2xl p-4 flex flex-col gap-3 shadow-2xl">
+            {/* ヘッダー: 和了者名 ＋ 親/子バッジ ＋ 種別バッジ */}
+            <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xl font-black text-white tracking-tight truncate">
                   {currentTargetWinner}
                 </span>
                 {isTargetDealer ? (
-                  <span className="text-xs font-black px-2 py-0.5 rounded bg-rose-600 text-white shadow-sm">
+                  <span className="text-xs font-black px-2 py-0.5 rounded bg-rose-600 text-white shadow-sm shrink-0">
                     親
                   </span>
                 ) : (
-                  <span className="text-xs font-black px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700">
+                  <span className="text-xs font-black px-2 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
                     子
                   </span>
                 )}
+                {renderWinTypeBadge(winType)}
               </div>
               <button
                 type="button"
+                aria-label="閉じる"
                 onClick={() => setShowHighOrCustomModal(false)}
-                className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800 hover:bg-neutral-750 text-neutral-300 font-bold transition-colors"
+                className="w-9 h-9 flex items-center justify-center rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-neutral-200 font-bold text-base transition-colors shrink-0 cursor-pointer"
               >
                 ✕
               </button>
@@ -293,32 +418,35 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
 
             {/* 高打点クイック選択（倍満・三倍満・役満） */}
             <div className="grid grid-cols-3 gap-2">
-              {highPresets.map((hp) => (
-                <button
-                  key={hp.label}
-                  type="button"
-                  onClick={() => handleApplyCustom(hp.pts, hp.han, hp.fu)}
-                  className="h-14 rounded-xl bg-neutral-950 hover:bg-neutral-800 active:bg-white active:text-black border border-neutral-800 text-neutral-200 font-black flex flex-col items-center justify-center transition-all px-1 shadow-sm"
-                >
-                  <span className="text-sm font-black text-white">{hp.hanFuLabel}</span>
-                  <span className="text-xs font-mono text-neutral-400 mt-0.5 whitespace-nowrap">
-                    {hp.pointsLabel}
-                  </span>
-                </button>
-              ))}
+              {highPresets.map((hp, idx) => {
+                const tierStyle = HIGH_TIER_STYLE[idx] ?? HIGH_TIER_STYLE[0];
+                return (
+                  <button
+                    key={hp.label}
+                    type="button"
+                    onClick={() => handleApplyCustom(hp.pts, hp.han, hp.fu)}
+                    className={`h-[72px] rounded-xl border active:bg-white active:text-black flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors cursor-pointer ${tierStyle.card}`}
+                  >
+                    {renderHighPresetScore(hp.pointsLabel)}
+                    <span className={`text-[13px] font-black leading-none whitespace-nowrap ${tierStyle.sub}`}>
+                      {hp.hanFuLabel}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* 翻・符手動セレクタ */}
-            <div className="flex flex-col gap-2 pt-2 border-t border-neutral-800">
+            <div className="flex flex-col gap-2.5 pt-2.5 border-t border-neutral-800">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-black text-neutral-400 block mb-1">
+                  <label className="text-sm font-bold text-neutral-400 block mb-1">
                     翻
                   </label>
                   <select
                     value={customHan}
                     onChange={(e) => setCustomHan(Number(e.target.value))}
-                    className="w-full h-12 bg-neutral-950 border border-neutral-700 rounded-xl px-3 text-sm font-black text-white"
+                    className="w-full h-12 bg-neutral-950 border border-neutral-700 rounded-xl px-3 text-lg font-black text-white"
                   >
                     {HAN_OPTIONS.map((h) => (
                       <option key={h} value={h}>
@@ -328,13 +456,13 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-black text-neutral-400 block mb-1">
+                  <label className="text-sm font-bold text-neutral-400 block mb-1">
                     符
                   </label>
                   <select
                     value={customFu}
                     onChange={(e) => setCustomFu(Number(e.target.value))}
-                    className="w-full h-12 bg-neutral-950 border border-neutral-700 rounded-xl px-3 text-sm font-black text-white"
+                    className="w-full h-12 bg-neutral-950 border border-neutral-700 rounded-xl px-3 text-lg font-black text-white"
                   >
                     {FU_OPTIONS.map((f) => (
                       <option key={f} value={f}>
@@ -352,24 +480,24 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
 
                 return (
                   <>
-                    <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-between shadow-inner">
-                      <span className="text-xs font-bold text-neutral-400">
+                    <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-between gap-2 shadow-inner">
+                      <span className="text-sm font-bold text-neutral-400 whitespace-nowrap">
                         {customHan}翻 {customFu}符
                       </span>
                       {isTsumo ? (
                         <div className="flex items-baseline gap-1.5 font-mono">
-                          <span className="text-base font-black text-white">
+                          <span className="text-2xl font-black text-white tracking-tight">
                             {isTargetDealer
-                              ? `${customScore.nonDealerPay}オール`
+                              ? `${customScore.nonDealerPay.toLocaleString()}オール`
                               : `${customScore.nonDealerPay}/${customScore.dealerPay}`}
                           </span>
                           <span className="text-xs text-neutral-400 font-bold">
-                            ({customScore.total}点)
+                            ({customScore.total.toLocaleString()}点)
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xl font-black text-white font-mono">
-                          {customScore.total}点
+                        <span className="text-2xl font-black text-white font-mono tracking-tight">
+                          {customScore.total.toLocaleString()}点
                         </span>
                       )}
                     </div>
@@ -377,7 +505,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
                     <button
                       type="button"
                       onClick={() => handleApplyCustom(customScore.total, customHan, customFu)}
-                      className="w-full h-12 rounded-xl bg-white hover:bg-neutral-200 active:scale-[0.99] text-black font-black text-sm transition-all shadow-md flex items-center justify-center gap-1 mt-1 cursor-pointer"
+                      className="w-full h-12 rounded-xl bg-white hover:bg-neutral-200 active:scale-[0.99] text-black font-black text-base transition-all shadow-md flex items-center justify-center gap-1 mt-1 cursor-pointer"
                     >
                       点数を確定する →
                     </button>
@@ -397,6 +525,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
           winnerName={currentTargetWinner}
           isDealer={isTargetDealer}
           isTsumo={winType === 'tsumo'}
+          winType={winType}
           onApply={handleApplyYakuman}
         />
       )}
