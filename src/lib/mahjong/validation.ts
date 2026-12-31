@@ -30,6 +30,8 @@ export interface RuleInputData {
   initScore: number;
   returnScore: number;
   uma: number[];
+  shibariHonba?: number;
+  shibariHan?: number;
 }
 
 export interface ValidationResult {
@@ -110,6 +112,28 @@ export function validateRuleInput(data: RuleInputData): ValidationResult {
       valid: false,
       error: `ウマの合計はオカ分（${expectedStr}）と一致する必要があります（現在: ${currentStr}）`,
     };
+  }
+
+  if (data.shibariHonba !== undefined) {
+    if (
+      typeof data.shibariHonba !== 'number' ||
+      !Number.isFinite(data.shibariHonba) ||
+      !Number.isInteger(data.shibariHonba) ||
+      data.shibariHonba < 0
+    ) {
+      return { valid: false, error: '縛り発動本場数は0以上の整数で入力してください' };
+    }
+    if (data.shibariHonba > 0 && data.shibariHan !== undefined) {
+      if (
+        typeof data.shibariHan !== 'number' ||
+        !Number.isFinite(data.shibariHan) ||
+        !Number.isInteger(data.shibariHan) ||
+        data.shibariHan < 2 ||
+        data.shibariHan > 13
+      ) {
+        return { valid: false, error: '縛り翻数は2〜13の整数で入力してください' };
+      }
+    }
   }
 
   return { valid: true };

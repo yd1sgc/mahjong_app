@@ -217,7 +217,13 @@ export default function RulesManagePage() {
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[11px] text-stats-muted">連荘条件</span>
                       <span className="font-semibold text-stats-text">
-                        {detail.renchan_rule === 'agari' ? '和了連荘' : 'テンパイ連荘'}
+                        {detail.renchan_rule === 'agari'
+                          ? '和了連荘'
+                          : detail.renchan_rule === 'noten'
+                          ? 'ノーテン連荘'
+                          : detail.renchan_rule === 'south_noten'
+                          ? '南場ノーテン連荘'
+                          : 'テンパイ連荘'}
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">

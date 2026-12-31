@@ -7,6 +7,7 @@ import {
   getClosestWinner,
   canDeclareRiichi,
   getInitScore,
+  getMinHanRequirement,
 } from '../src/lib/mahjong/rules';
 import { generateRuleDescription } from '../src/lib/mahjong/ruleDescription';
 import { RoundRecord, RuleConfig } from '../src/types/mahjong';
@@ -1314,6 +1315,168 @@ describe('Layer 4: 麻雀ドメイン境界値・エッジケース網羅検証'
       expect(getInitScore({ init_score: 27000 })).toBe(27000);
       expect(getInitScore({})).toBe(25000);
       expect(getInitScore(null)).toBe(25000);
+    });
+  });
+
+  describe('south_noten (南場ノーテン連荘) と getMinHanRequirement (本場による翻数縛り)', () => {
+    const players = ['P1', 'P2', 'P3', 'P4'];
+    const southNotenRule: RuleConfig = {
+      basic: { init_score: 25000, return_score: 30000 },
+      detail: {
+        noten_bappu_pt: 3000,
+        renchan_rule: 'south_noten',
+        honba_pt: 300,
+        riichi_pt: 1000,
+        shibari_honba: 4,
+        shibari_han: 2,
+      },
+    };
+
+    const makeKoRon = (kyoku: string, winner: string, loser: string): RoundRecord => ({
+      kyoku_name: kyoku,
+      winner,
+      loser,
+      win_type: 'ron',
+      score: 1000,
+      riichi: [],
+    });
+
+    it('東1局: 親ノーテン流局は親流れ（東2局・1本場）、ノーテン罰符も通常配分されること', () => {
+      const history: RoundRecord[] = [
+        {
+          kyoku_name: '東1局',
+          winner: null,
+          loser: null,
+          win_type: 'ryukyoku',
+          score: 0,
+          riichi: [],
+          tenpai: ['P2'], // 親P1はノーテン
+        },
+      ];
+      const state = recalculateState(players, 25000, southNotenRule, history);
+      expect(state.roundIdx).toBe(1);
+      expect(state.honba).toBe(1);
+      expect(state.scores['P1']).toBe(24000);
+      expect(state.scores['P2']).toBe(28000);
+      expect(state.scores['P3']).toBe(24000);
+      expect(state.scores['P4']).toBe(24000);
+    });
+
+    it('東1局: 親テンパイ流局は連荘（東1局・1本場）すること', () => {
+      const history: RoundRecord[] = [
+        {
+          kyoku_name: '東1局',
+          winner: null,
+          loser: null,
+          win_type: 'ryukyoku',
+          score: 0,
+          riichi: [],
+          tenpai: ['P1'],
+        },
+      ];
+      const state = recalculateState(players, 25000, southNotenRule, history);
+      expect(state.roundIdx).toBe(0);
+      expect(state.honba).toBe(1);
+    });
+
+    it('南1局: 親ノーテン流局でも親流れせず連荘（南1局・1本場）、罰符は通常配分されること', () => {
+      const history: RoundRecord[] = [
+        makeKoRon('東1局', 'P2', 'P3'),
+        makeKoRon('東2局', 'P3', 'P4'),
+        makeKoRon('東3局', 'P4', 'P1'),
+        makeKoRon('東4局', 'P1', 'P2'),
+        // 南1局 (roundIdx = 4, 親P1) で親ノーテン流局
+        {
+          kyoku_name: '南1局',
+          winner: null,
+          loser: null,
+          win_type: 'ryukyoku',
+          score: 0,
+          riichi: [],
+          tenpai: ['P2'],
+        },
+      ];
+      const state = recalculateState(players, 25000, southNotenRule, history);
+      expect(state.roundIdx).toBe(4);
+      expect(state.honba).toBe(1);
+      // 東場終了時点は全員25000点 -> 南1局の1人聴牌罰符でP2+3000, 他-1000
+      expect(state.scores['P1']).toBe(24000);
+      expect(state.scores['P2']).toBe(28000);
+      expect(state.scores['P3']).toBe(24000);
+      expect(state.scores['P4']).toBe(24000);
+    });
+
+    it('西1局: 親ノーテン流局でも親流れせず連荘（西1局・1本場）すること', () => {
+      const history: RoundRecord[] = [
+        makeKoRon('東1局', 'P2', 'P3'),
+        makeKoRon('東2局', 'P3', 'P4'),
+        makeKoRon('東3局', 'P4', 'P1'),
+        makeKoRon('東4局', 'P1', 'P2'),
+        makeKoRon('南1局', 'P2', 'P3'),
+        makeKoRon('南2局', 'P3', 'P4'),
+        makeKoRon('南3局', 'P4', 'P1'),
+        makeKoRon('南4局', 'P1', 'P2'),
+        // 西1局 (roundIdx = 8, 親P1) で親ノーテン流局
+        {
+          kyoku_name: '西1局',
+          winner: null,
+          loser: null,
+          win_type: 'ryukyoku',
+          score: 0,
+          riichi: [],
+          tenpai: [],
+        },
+      ];
+      const state = recalculateState(players, 25000, southNotenRule, history);
+      expect(state.roundIdx).toBe(8);
+      expect(state.honba).toBe(1);
+    });
+
+    it('南1局: 子のロン和了時は通常通り輪荘（南2局・0本場）すること', () => {
+      const history: RoundRecord[] = [
+        makeKoRon('東1局', 'P2', 'P3'),
+        makeKoRon('東2局', 'P3', 'P4'),
+        makeKoRon('東3局', 'P4', 'P1'),
+        makeKoRon('東4局', 'P1', 'P2'),
+        makeKoRon('南1局', 'P2', 'P3'),
+      ];
+      const state = recalculateState(players, 25000, southNotenRule, history);
+      expect(state.roundIdx).toBe(5);
+      expect(state.honba).toBe(0);
+    });
+
+    it('getMinHanRequirement: 本場数・縛り設定の境界値が正しいこと', () => {
+      // 未設定 / shibari_honba: 0 -> 常に 1
+      expect(getMinHanRequirement(5, {})).toBe(1);
+      expect(getMinHanRequirement(5, { detail: { shibari_honba: 0, shibari_han: 2 } })).toBe(1);
+
+      // shibari_honba: 4 (shibari_han 未指定時はデフォルト2)
+      expect(getMinHanRequirement(3, { detail: { shibari_honba: 4 } })).toBe(1);
+      expect(getMinHanRequirement(4, { detail: { shibari_honba: 4 } })).toBe(2);
+      expect(getMinHanRequirement(5, { detail: { shibari_honba: 4 } })).toBe(2);
+
+      // 任意拡張: 5本場以上から3翻縛り
+      const rule5_3: RuleConfig = { detail: { shibari_honba: 5, shibari_han: 3 } };
+      expect(getMinHanRequirement(4, rule5_3)).toBe(1);
+      expect(getMinHanRequirement(5, rule5_3)).toBe(3);
+      expect(getMinHanRequirement(7, rule5_3)).toBe(3);
+
+      // shibari_han が 1 の場合は 1 を返す
+      expect(getMinHanRequirement(4, { detail: { shibari_honba: 4, shibari_han: 1 } })).toBe(1);
+    });
+
+    it('generateRuleDescription: south_noten と翻数縛りが「試合の進行・点数」に出力されること', () => {
+      const desc = generateRuleDescription(southNotenRule);
+      expect(
+        desc['試合の進行・点数'].some((s) =>
+          s.includes('親連荘条件：南場ノーテン連荘（東場は聴牌連荘）')
+        )
+      ).toBe(true);
+      expect(
+        desc['試合の進行・点数'].some((s) =>
+          s.includes('翻数縛り：4本場以上から2翻縛り')
+        )
+      ).toBe(true);
     });
   });
 });

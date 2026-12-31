@@ -201,6 +201,8 @@ function applyRoundStep({
         dealerContinues = false;
       } else if (renchanRule === 'noten') {
         dealerContinues = true;
+      } else if (renchanRule === 'south_noten') {
+        dealerContinues = roundIdx >= 4 ? true : tenpai.includes(dealer);
       }
       break;
     }
@@ -1044,6 +1046,30 @@ export function computeAllRoundsDetails(
   }
 
   return results;
+}
+
+/**
+ * 現在の本場数とルール設定から、和了に必要な最低翻数（翻数縛り）を算出する純粋関数
+ * 縛り未設定または発動本場未満の場合は 1 を返す
+ */
+export function getMinHanRequirement(
+  honba: number,
+  ruleConfig?: RuleConfig | null
+): number {
+  const rawHonba = ruleConfig?.detail?.shibari_honba;
+  const startHonba =
+    typeof rawHonba === 'number' && Number.isFinite(rawHonba)
+      ? Math.floor(rawHonba)
+      : 0;
+  if (startHonba <= 0 || honba < startHonba) {
+    return 1;
+  }
+  const rawHan = ruleConfig?.detail?.shibari_han;
+  const requiredHan =
+    typeof rawHan === 'number' && Number.isFinite(rawHan)
+      ? Math.floor(rawHan)
+      : 2;
+  return requiredHan >= 2 ? requiredHan : 1;
 }
 
 /**

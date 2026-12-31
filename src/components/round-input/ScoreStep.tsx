@@ -118,6 +118,7 @@ interface ScoreStepProps {
   winType: WinType;
   currentDealer: string;
   multiWinners: MultiWinnerDraft[];
+  minHan?: number;
   onSelectSingleScore: (p: { pts: number; han: number; fu: number; yakumanNames?: string[] }) => void;
   onUpdateMultiWinnerScore: (winner: string, pts: number, han: number, fu: number, yakumanNames?: string[]) => void;
   onBack: () => void;
@@ -129,6 +130,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
   winType,
   currentDealer,
   multiWinners,
+  minHan = 1,
   onSelectSingleScore,
   onUpdateMultiWinnerScore,
   onBack,
@@ -168,6 +170,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
 
   // プリセット選択時のハンドラ
   const handleSelectPreset = (p: ScorePresetItem) => {
+    if (p.han < minHan) return;
     if (isMulti) {
       onUpdateMultiWinnerScore(currentTargetWinner, p.pts, p.han, p.fu);
       // 次の和了者が未設定なら自動的に次の和了者タブへ
@@ -182,6 +185,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
 
   // 高打点・手動計算適用ハンドラ
   const handleApplyCustom = (pts: number, han: number, fu: number) => {
+    if (han < minHan) return;
     // 役満（13翻以上）の場合は役満選択モーダルへ誘導
     if (han >= 13) {
       setShowHighOrCustomModal(false);
@@ -231,6 +235,9 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
   const normalPresets = presets3x4.slice(0, 9);
   const manganPreset = presets3x4[9];
   const hanemanPreset = presets3x4[10];
+  const availableHanOptions = HAN_OPTIONS.filter((h) => h >= minHan);
+  const effectiveCustomHan =
+    customHan < minHan ? (availableHanOptions[0] ?? minHan) : customHan;
 
   return (
     <div className="flex flex-col gap-3">
@@ -302,17 +309,31 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
         </div>
       )}
 
+      {/* ─── 翻数縛り発動中メッセージ ─── */}
+      {minHan >= 2 && (
+        <div className="px-3 py-1.5 rounded-lg bg-rose-950/70 border border-rose-500/70 flex items-center justify-between text-xs">
+          <span className="font-black text-rose-200">{minHan}翻縛り発動中</span>
+          <span className="font-bold text-rose-300">{minHan - 1}翻以下は選択不可</span>
+        </div>
+      )}
+
       {/* ─── 通常打点 (3x3) ＋ 区切り線 ＋ 満貫・跳満・その他 (3x1) ─── */}
       <div className="flex flex-col gap-2.5">
         <div className="grid grid-cols-3 gap-2">
           {normalPresets.map((preset) => {
             const style = HAN_BUTTON_STYLE[preset.han] ?? HAN_BUTTON_STYLE[1];
+            const isRestricted = preset.han < minHan;
             return (
               <button
                 key={preset.label}
                 type="button"
+                disabled={isRestricted}
                 onClick={() => handleSelectPreset(preset)}
-                className={`h-[72px] rounded-xl border active:bg-white active:text-black flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer ${style.card}`}
+                className={`h-[72px] rounded-xl border flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation ${
+                  isRestricted
+                    ? 'opacity-25 cursor-not-allowed pointer-events-none'
+                    : 'active:bg-white active:text-black cursor-pointer'
+                } ${style.card}`}
               >
                 {renderPresetScore(preset.pointsLabel)}
                 <span
@@ -331,8 +352,13 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
           {manganPreset && (
             <button
               type="button"
+              disabled={manganPreset.han < minHan}
               onClick={() => handleSelectPreset(manganPreset)}
-              className="h-[72px] rounded-xl bg-[#221d13] hover:bg-[#2d2618] active:bg-white active:text-black border border-[#d4a843]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer"
+              className={`h-[72px] rounded-xl bg-[#221d13] border border-[#d4a843]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation ${
+                manganPreset.han < minHan
+                  ? 'opacity-25 cursor-not-allowed pointer-events-none'
+                  : 'hover:bg-[#2d2618] active:bg-white active:text-black cursor-pointer'
+              }`}
             >
               {renderPresetScore(manganPreset.pointsLabel)}
               <span className="text-[13px] font-black leading-none whitespace-nowrap text-[#d4a843]">
@@ -344,8 +370,13 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
           {hanemanPreset && (
             <button
               type="button"
+              disabled={hanemanPreset.han < minHan}
               onClick={() => handleSelectPreset(hanemanPreset)}
-              className="h-[72px] rounded-xl bg-[#24161a] hover:bg-[#301c22] active:bg-white active:text-black border border-[#e56b73]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation cursor-pointer"
+              className={`h-[72px] rounded-xl bg-[#24161a] border border-[#e56b73]/75 flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors touch-manipulation ${
+                hanemanPreset.han < minHan
+                  ? 'opacity-25 cursor-not-allowed pointer-events-none'
+                  : 'hover:bg-[#301c22] active:bg-white active:text-black cursor-pointer'
+              }`}
             >
               {renderPresetScore(hanemanPreset.pointsLabel)}
               <span className="text-[13px] font-black leading-none whitespace-nowrap text-[#e56b73]">
@@ -420,12 +451,18 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
             <div className="grid grid-cols-3 gap-2">
               {highPresets.map((hp, idx) => {
                 const tierStyle = HIGH_TIER_STYLE[idx] ?? HIGH_TIER_STYLE[0];
+                const isRestricted = hp.han < minHan;
                 return (
                   <button
                     key={hp.label}
                     type="button"
+                    disabled={isRestricted}
                     onClick={() => handleApplyCustom(hp.pts, hp.han, hp.fu)}
-                    className={`h-[72px] rounded-xl border active:bg-white active:text-black flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors cursor-pointer ${tierStyle.card}`}
+                    className={`h-[72px] rounded-xl border flex flex-col items-center justify-center gap-1.5 px-1 overflow-hidden transition-colors ${
+                      isRestricted
+                        ? 'opacity-25 cursor-not-allowed pointer-events-none'
+                        : 'active:bg-white active:text-black cursor-pointer'
+                    } ${tierStyle.card}`}
                   >
                     {renderHighPresetScore(hp.pointsLabel)}
                     <span className={`text-[13px] font-black leading-none whitespace-nowrap ${tierStyle.sub}`}>
@@ -444,11 +481,11 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
                     翻
                   </label>
                   <select
-                    value={customHan}
+                    value={effectiveCustomHan}
                     onChange={(e) => setCustomHan(Number(e.target.value))}
                     className="w-full h-12 bg-neutral-950 border border-neutral-700 rounded-xl px-3 text-lg font-black text-white"
                   >
-                    {HAN_OPTIONS.map((h) => (
+                    {availableHanOptions.map((h) => (
                       <option key={h} value={h}>
                         {h >= 13 ? '13翻 (役満)' : `${h}翻`}
                       </option>
@@ -476,13 +513,13 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
               {/* リアルタイム計算プレビュー表示 */}
               {(() => {
                 const isTsumo = winType === 'tsumo';
-                const customScore = calculateScore(customHan, customFu, isTargetDealer, isTsumo);
+                const customScore = calculateScore(effectiveCustomHan, customFu, isTargetDealer, isTsumo);
 
                 return (
                   <>
                     <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl flex items-center justify-between gap-2 shadow-inner">
                       <span className="text-sm font-bold text-neutral-400 whitespace-nowrap">
-                        {customHan}翻 {customFu}符
+                        {effectiveCustomHan}翻 {customFu}符
                       </span>
                       {isTsumo ? (
                         <div className="flex items-baseline gap-1.5 font-mono">
@@ -504,7 +541,7 @@ export const ScoreStep: React.FC<ScoreStepProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => handleApplyCustom(customScore.total, customHan, customFu)}
+                      onClick={() => handleApplyCustom(customScore.total, effectiveCustomHan, customFu)}
                       className="w-full h-12 rounded-xl bg-white hover:bg-neutral-200 active:scale-[0.99] text-black font-black text-base transition-all shadow-md flex items-center justify-center gap-1 mt-1 cursor-pointer"
                     >
                       点数を確定する →

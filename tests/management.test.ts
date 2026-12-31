@@ -200,6 +200,85 @@ describe('Layer 3: ルール・メンバー管理バリデーション検証 (ma
       expect(resNewline.valid).toBe(false);
       expect(resNewline.error).toBe('改行や特殊な制御文字は使用できません');
     });
+
+    it('翻数縛り設定: 正常値を受け入れ、不正な本場数・翻数を拒絶すること', () => {
+      expect(
+        validateRuleInput({
+          name: '縛りなしルール',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 0,
+          shibariHan: 2,
+        }).valid
+      ).toBe(true);
+
+      expect(
+        validateRuleInput({
+          name: '4本場2翻縛り',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 4,
+          shibariHan: 2,
+        }).valid
+      ).toBe(true);
+
+      expect(
+        validateRuleInput({
+          name: '5本場3翻縛り',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 5,
+          shibariHan: 3,
+        }).valid
+      ).toBe(true);
+
+      expect(
+        validateRuleInput({
+          name: '負の本場数',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: -1,
+          shibariHan: 2,
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: '1翻縛り',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 4,
+          shibariHan: 1,
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: '14翻縛り',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 4,
+          shibariHan: 14,
+        }).valid
+      ).toBe(false);
+
+      expect(
+        validateRuleInput({
+          name: '小数翻数縛り',
+          initScore: 30000,
+          returnScore: 30000,
+          uma: [30, 10, -10, -30],
+          shibariHonba: 4,
+          shibariHan: 2.5,
+        }).valid
+      ).toBe(false);
+    });
   });
 
   describe('2. validateMemberInput (メンバー追加・編集の整合性検証)', () => {

@@ -19,6 +19,15 @@ import { RuleConfig } from '@/types/mahjong';
 import { AdminPinModal } from '@/components/manage/AdminPinModal';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 
+type RenchanRuleOption = 'tenpai' | 'agari' | 'noten' | 'south_noten';
+
+function parseRenchanRule(value: unknown): RenchanRuleOption {
+  if (value === 'agari' || value === 'noten' || value === 'south_noten') {
+    return value;
+  }
+  return 'tenpai';
+}
+
 /** ルール名の次期バージョン名生成 (例: "親族ルール" -> "親族ルール (v2)", "親族ルール (v2)" -> "親族ルール (v3)") */
 function getNextVersionName(currentName: string): string {
   const match = currentName.match(/^(.*?)\s*\(v(\d+)\)$/);
@@ -60,7 +69,9 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
   const [uma2, setUma2] = useState(10);
   const [uma3, setUma3] = useState(-10);
   const [uma4, setUma4] = useState(-30);
-  const [renchanRule, setRenchanRule] = useState<'tenpai' | 'agari'>('tenpai');
+  const [renchanRule, setRenchanRule] = useState<RenchanRuleOption>('tenpai');
+  const [shibariHonba, setShibariHonba] = useState(0);
+  const [shibariHan, setShibariHan] = useState(2);
   const [tobiEnd, setTobiEnd] = useState<'under_zero' | 'zero_or_less' | 'none'>('under_zero');
   const [suddenDeath, setSuddenDeath] = useState<'west' | 'none'>('west');
   const [agariYame, setAgariYame] = useState(true);
@@ -127,7 +138,19 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
       setUma2(Number(uma[1] ?? 10));
       setUma3(Number(uma[2] ?? -10));
       setUma4(Number(uma[3] ?? -30));
-      setRenchanRule(detail.renchan_rule === 'agari' ? 'agari' : 'tenpai');
+      setRenchanRule(parseRenchanRule(detail.renchan_rule));
+      setShibariHonba(
+        typeof detail.shibari_honba === 'number' && Number.isFinite(detail.shibari_honba)
+          ? detail.shibari_honba
+          : 0
+      );
+      setShibariHan(
+        typeof detail.shibari_han === 'number' &&
+          Number.isFinite(detail.shibari_han) &&
+          detail.shibari_han >= 2
+          ? detail.shibari_han
+          : 2
+      );
       setTobiEnd(
         detail.tobi_end === 'none'
           ? 'none'
@@ -211,6 +234,8 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
       setUma3(-10);
       setUma4(-30);
       setRenchanRule('tenpai');
+      setShibariHonba(0);
+      setShibariHan(2);
       setTobiEnd('under_zero');
       setSuddenDeath('west');
       setAgariYame(true);
@@ -263,7 +288,19 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
     setUma2(Number(uma[1] ?? 10));
     setUma3(Number(uma[2] ?? -10));
     setUma4(Number(uma[3] ?? -30));
-    setRenchanRule(detail.renchan_rule === 'agari' ? 'agari' : 'tenpai');
+    setRenchanRule(parseRenchanRule(detail.renchan_rule));
+    setShibariHonba(
+      typeof detail.shibari_honba === 'number' && Number.isFinite(detail.shibari_honba)
+        ? detail.shibari_honba
+        : 0
+    );
+    setShibariHan(
+      typeof detail.shibari_han === 'number' &&
+        Number.isFinite(detail.shibari_han) &&
+        detail.shibari_han >= 2
+        ? detail.shibari_han
+        : 2
+    );
     setTobiEnd(
       detail.tobi_end === 'none'
         ? 'none'
@@ -361,6 +398,8 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
         detail: {
           ...(existingConfig.detail || {}),
           renchan_rule: renchanRule,
+          shibari_honba: shibariHonba,
+          shibari_han: shibariHonba > 0 ? shibariHan : 2,
           tobi_end: tobiEnd,
           tobi_pt: tobiPt,
           tobi_multi_winner: tobiMultiWinner,
@@ -451,6 +490,8 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
       initScore,
       returnScore,
       uma: [uma1, uma2, uma3, uma4],
+      shibariHonba,
+      shibariHan,
     });
 
     if (!validation.valid) {
@@ -689,11 +730,13 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                   </label>
                   <select
                     value={renchanRule}
-                    onChange={(e) => setRenchanRule(e.target.value as 'tenpai' | 'agari')}
+                    onChange={(e) => setRenchanRule(parseRenchanRule(e.target.value))}
                     className="w-full h-10 px-3 rounded-sm bg-slate-bg border border-slate-border text-stats-text font-medium text-xs focus:outline-hidden focus:border-stats-accent"
                   >
                     <option value="tenpai">テンパイ連荘</option>
                     <option value="agari">和了連荘（アガリのみ）</option>
+                    <option value="south_noten">南場ノーテン連荘（東場はテンパイ）</option>
+                    <option value="noten">ノーテン連荘（全場）</option>
                   </select>
                 </div>
 
@@ -766,6 +809,50 @@ export const RuleEditModal: React.FC<RuleEditModalProps> = ({
                       <option value="atama_hane">最寄り聴牌者</option>
                       <option value="top">トップ総取り</option>
                     </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* 本場による翻数縛り設定ブロック */}
+              <div className="p-3 rounded-sm bg-slate-bg border border-slate-border flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-stats-accent">
+                    本場による翻数縛り
+                  </label>
+                  <span className="text-[11px] text-stats-muted tabular-nums">
+                    {shibariHonba > 0 ? `${shibariHonba}本場〜 ${shibariHan}翻縛り` : 'なし (0)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] font-medium text-stats-muted">
+                      発動本場数 (0=なし)
+                    </label>
+                    <input
+                      type="number"
+                      step={1}
+                      min={0}
+                      value={shibariHonba}
+                      onChange={(e) => setShibariHonba(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                      className="w-full h-9 px-2 text-center rounded-sm bg-slate-surface border border-slate-border text-stats-text font-medium tabular-nums text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] font-medium text-stats-muted">
+                      縛り翻数 (翻)
+                    </label>
+                    <input
+                      type="number"
+                      step={1}
+                      min={2}
+                      max={13}
+                      value={shibariHan}
+                      disabled={shibariHonba === 0}
+                      onChange={(e) =>
+                        setShibariHan(Math.min(13, Math.max(2, Math.floor(Number(e.target.value) || 2))))
+                      }
+                      className="w-full h-9 px-2 text-center rounded-sm bg-slate-surface border border-slate-border text-stats-text font-medium tabular-nums text-xs disabled:opacity-40"
+                    />
                   </div>
                 </div>
               </div>

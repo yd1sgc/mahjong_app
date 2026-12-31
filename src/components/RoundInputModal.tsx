@@ -12,7 +12,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { calculateScore } from '@/lib/mahjong/calc';
-import { getDealer, getRoundName, getClosestWinner } from '@/lib/mahjong/rules';
+import { getDealer, getRoundName, getClosestWinner, getMinHanRequirement } from '@/lib/mahjong/rules';
 import { RoundRecord, RuleConfig, WinType, MultiWinnerDraft } from '@/types/mahjong';
 import { RoundInputDraft } from '@/hooks/useGameDraft';
 import { WinnerAndLoserStep } from './round-input/WinnerAndLoserStep';
@@ -57,6 +57,7 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
 
   const currentDealer = getDealer(players, roundIdx);
   const roundName = getRoundName(roundIdx);
+  const minHan = getMinHanRequirement(honba, ruleConfig);
 
   // ルール設定に基づく可否（方式A: 無効時は非表示）
   const allowMultiRon = ruleConfig.detail?.allow_multi_ron !== false;
@@ -262,6 +263,11 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
               >
                 供託{riichiSticks}
               </span>
+              {minHan >= 2 && (
+                <span className="px-2 py-0.5 rounded-md text-xs font-black bg-rose-950/90 border border-rose-500 text-rose-200 whitespace-nowrap">
+                  {minHan}翻縛り
+                </span>
+              )}
             </div>
           </div>
           <button
@@ -311,6 +317,7 @@ export const RoundInputModal: React.FC<RoundInputModalProps> = ({
                 winType={winType}
                 currentDealer={currentDealer}
                 multiWinners={multiWinners}
+                minHan={minHan}
                 onSelectSingleScore={(p) =>
                   updateDraft({
                     han: p.han,

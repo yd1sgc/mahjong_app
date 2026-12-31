@@ -7,7 +7,7 @@
 
 import React, { useState } from 'react';
 import { GameStateSnapshot, RuleConfig } from '@/types/mahjong';
-import { getDealer, getRoundName, canDeclareRiichi } from '@/lib/mahjong/rules';
+import { getDealer, getRoundName, canDeclareRiichi, getMinHanRequirement } from '@/lib/mahjong/rules';
 
 interface ScoreBoardProps {
   players: string[];
@@ -52,9 +52,10 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
 
   const hasHonba = gameState.honba > 0;
   const hasRiichi = gameState.riichiStick > 0;
+  const minHan = getMinHanRequirement(gameState.honba, ruleConfig);
 
   const roundHeaderContent = (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       {/* 局名（24px〜30px・白極太） */}
       <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none shrink-0">
         {roundName}
@@ -110,6 +111,12 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
             {gameState.riichiStick}
           </span>
         </div>
+
+        {minHan >= 2 && (
+          <span className="px-2 py-1 rounded-md bg-rose-950/90 border border-rose-500 text-rose-200 text-xs sm:text-sm font-black leading-none shrink-0 whitespace-nowrap">
+            {minHan}翻縛り
+          </span>
+        )}
       </div>
     </div>
   );

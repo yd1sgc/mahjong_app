@@ -82,6 +82,7 @@ export function generateRuleDescription(config?: RuleConfig | null): RuleDescrip
     tenpai: '聴牌連荘',
     agari: '和了連荘',
     noten: 'ノーテン連荘',
+    south_noten: '南場ノーテン連荘（東場は聴牌連荘）',
   };
   const renchanStr = renchanMap[detail.renchan_rule || 'tenpai'] || '聴牌連荘';
 
@@ -98,11 +99,24 @@ export function generateRuleDescription(config?: RuleConfig | null): RuleDescrip
   const honbaVal = detail.honba_pt ?? 300;
   const notenBappuVal = detail.noten_bappu_pt ?? 3000;
   const riichiVal = detail.riichi_pt ?? 1000;
+  const shibariHonba =
+    typeof detail.shibari_honba === 'number' && Number.isFinite(detail.shibari_honba)
+      ? Math.floor(detail.shibari_honba)
+      : 0;
+  const shibariHan =
+    typeof detail.shibari_han === 'number' && Number.isFinite(detail.shibari_han)
+      ? Math.floor(detail.shibari_han)
+      : 2;
+  const shibariStr =
+    shibariHonba > 0 && shibariHan >= 2
+      ? `翻数縛り：${shibariHonba}本場以上から${shibariHan}翻縛り`
+      : '翻数縛り：なし';
 
   const shinko: string[] = [
     `親連荘条件：${renchanStr} / 西入延長：${westStr}`,
     `アガリ止め：${agariYameStr} / テンパイ止め：${tenpaiYameStr}`,
     `本場：${honbaVal.toLocaleString()}点 / リーチ棒：${riichiVal.toLocaleString()}点 / ノーテン罰符：場${notenBappuVal.toLocaleString()}点`,
+    shibariStr,
   ];
 
   const midRyuMap: Record<string, string> = {

@@ -34,8 +34,12 @@ export interface DetailRuleConfig {
   chombo_rule?: 'mangan_pay' | 'pt_penalty' | 'agari_hoki';
   /** チョンボ減点時のペナルティpt（例: 20） */
   chombo_pt?: number;
-  /** 連荘条件 ('tenpai': テンパイ連荘, 'agari': 和了連荘, 'noten': 常に連荘) */
-  renchan_rule?: 'tenpai' | 'agari' | 'noten';
+  /** 連荘条件 ('tenpai': テンパイ連荘, 'agari': 和了連荘, 'noten': 常に連荘, 'south_noten': 南場ノーテン連荘（東場は聴牌連荘）) */
+  renchan_rule?: 'tenpai' | 'agari' | 'noten' | 'south_noten';
+  /** 翻数縛りが発動する本場数（0または未指定でなし、例: 4 = 4本場以上） */
+  shibari_honba?: number;
+  /** 翻数縛り発動時の最低必要翻数（デフォルト: 2、例: 2 = 2翻縛り, 3 = 3翻縛り） */
+  shibari_han?: number;
   /** 飛び終了条件 ('under_zero': 0点未満, 'zero_or_less': 0点以下, 'none': トビなし) */
   tobi_end?: 'under_zero' | 'zero_or_less' | 'none';
   /** 飛び賞ポイント (0: なし, 10, 20, 30 等) デフォルト: 0 */
