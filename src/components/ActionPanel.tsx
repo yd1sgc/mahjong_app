@@ -6,7 +6,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface ActionPanelProps {
   isRecorder: boolean;

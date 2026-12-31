@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { calculateGameSettlement } from '../src/lib/mahjong/rules';
 import { buildSimpleGamePayload, validateSimpleGameScores } from '../src/lib/mahjong/simpleGame';
 
 describe('Simple Game Settlement & Payload Logic', () => {

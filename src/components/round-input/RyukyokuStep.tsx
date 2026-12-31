@@ -191,7 +191,6 @@ export const RyukyokuStep: React.FC<RyukyokuStepProps> = ({
             <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-0.5 text-xs font-mono">
               {players.map((p, idx) => {
                 const isTenpai = effectiveTenpai.includes(p);
-                const isNoMove = nT === 0 || nT === 4;
 
                 let scoreText = '±0点';
                 let scoreClass = 'font-bold text-neutral-500';

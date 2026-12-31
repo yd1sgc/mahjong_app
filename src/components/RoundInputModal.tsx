@@ -13,7 +13,7 @@
 import React, { useEffect, useState } from 'react';
 import { calculateScore } from '@/lib/mahjong/calc';
 import { getDealer, getRoundName, getClosestWinner, getMinHanRequirement } from '@/lib/mahjong/rules';
-import { RoundRecord, RuleConfig, WinType, MultiWinnerDraft } from '@/types/mahjong';
+import { RoundRecord, RuleConfig, WinType } from '@/types/mahjong';
 import { RoundInputDraft } from '@/hooks/useGameDraft';
 import { WinnerAndLoserStep } from './round-input/WinnerAndLoserStep';
 import { ScoreStep } from './round-input/ScoreStep';

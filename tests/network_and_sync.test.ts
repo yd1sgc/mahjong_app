@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { DEFAULT_DRAFT, RoundInputDraft } from '../src/hooks/useGameDraft';
-import { RuleConfig } from '../src/types/mahjong';
-import { calculateGameSettlement } from '../src/lib/mahjong/rules';
 
 describe('Layer 6: UI・通信層の耐障害性・同期整合性検証 (network_and_sync)', () => {
   describe('1. LocalStorage 下書き（Draft）の耐障害性・復元テスト', () => {
@@ -95,9 +93,6 @@ describe('Layer 6: UI・通信層の耐障害性・同期整合性検証 (networ
       let currentScores = { P1: 33000, P2: 17000, P3: 25000, P4: 25000 };
       let currentHonba = 1;
       let currentRiichiSticks = 0;
-
-      // 通信エラー発生をシミュレート
-      const simulateApiCall = vi.fn().mockRejectedValue(new Error('Network offline or 500 error'));
 
       let rollbackExecuted = false;
       try {

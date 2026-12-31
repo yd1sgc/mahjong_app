@@ -325,6 +325,63 @@ const HeadToHeadCard: React.FC<HeadToHeadCardProps> = ({ data, myName }) => {
   );
 };
 
+interface DistributionChartLayout {
+  width: number;
+  height: number;
+  pad: { top: number; bottom: number; left: number; right: number };
+  plotW: number;
+  plotH: number;
+}
+
+const SINGLE_CHART_LAYOUT: DistributionChartLayout = {
+  width: 360,
+  height: 110,
+  pad: { top: 12, bottom: 22, left: 24, right: 24 },
+  plotW: 360 - 24 - 24,
+  plotH: 110 - 12 - 22,
+};
+
+const DUAL_CHART_LAYOUT: DistributionChartLayout = {
+  width: 360,
+  height: 100,
+  pad: { top: 12, bottom: 20, left: 24, right: 24 },
+  plotW: 360 - 24 - 24,
+  plotH: 100 - 12 - 20,
+};
+
+function getDistributionX(val: number, layout: DistributionChartLayout): number {
+  return layout.pad.left + ((val - -10) / 20) * layout.plotW;
+}
+
+function getDistributionY(
+  val: number,
+  maxY: number,
+  layout: DistributionChartLayout
+): number {
+  return layout.pad.top + layout.plotH - (val / maxY) * layout.plotH;
+}
+
+function buildDistributionPath(
+  curve: { x: number; y: number }[],
+  maxY: number,
+  layout: DistributionChartLayout
+): string {
+  return curve
+    .map(
+      (p, i) =>
+        `${i === 0 ? 'M' : 'L'} ${getDistributionX(p.x, layout).toFixed(1)} ${getDistributionY(p.y, maxY, layout).toFixed(1)}`
+    )
+    .join(' ');
+}
+
+function buildDistributionArea(
+  pathD: string,
+  layout: DistributionChartLayout
+): string {
+  const bottomY = layout.pad.top + layout.plotH;
+  return `${pathD} L ${getDistributionX(10, layout).toFixed(1)} ${bottomY} L ${getDistributionX(-10, layout).toFixed(1)} ${bottomY} Z`;
+}
+
 interface SingleDistributionSvgChartProps {
   curve: { x: number; y: number }[];
   mean: number;
@@ -336,11 +393,7 @@ const SingleDistributionSvgChart: React.FC<SingleDistributionSvgChartProps> = ({
   mean,
   color,
 }) => {
-  const width = 360;
-  const height = 110;
-  const pad = { top: 12, bottom: 22, left: 24, right: 24 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
+  const { width, height, pad, plotH } = SINGLE_CHART_LAYOUT;
 
   const maxY = useMemo(() => {
     let m = 0;
@@ -350,22 +403,18 @@ const SingleDistributionSvgChart: React.FC<SingleDistributionSvgChartProps> = ({
     return Math.max(m, 0.05);
   }, [curve]);
 
-  const getX = (val: number) => pad.left + ((val - -10) / 20) * plotW;
-  const getY = (val: number) => pad.top + plotH - (val / maxY) * plotH;
+  const pathD = useMemo(
+    () => buildDistributionPath(curve, maxY, SINGLE_CHART_LAYOUT),
+    [curve, maxY]
+  );
 
-  const pathD = useMemo(() => {
-    return curve
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(p.x).toFixed(1)} ${getY(p.y).toFixed(1)}`)
-      .join(' ');
-  }, [curve, maxY]);
+  const areaD = useMemo(
+    () => buildDistributionArea(pathD, SINGLE_CHART_LAYOUT),
+    [pathD]
+  );
 
-  const areaD = useMemo(() => {
-    const bottomY = pad.top + plotH;
-    return `${pathD} L ${getX(10).toFixed(1)} ${bottomY} L ${getX(-10).toFixed(1)} ${bottomY} Z`;
-  }, [pathD]);
-
-  const zeroX = getX(0);
-  const meanX = getX(Math.max(-10, Math.min(10, mean)));
+  const zeroX = getDistributionX(0, SINGLE_CHART_LAYOUT);
+  const meanX = getDistributionX(Math.max(-10, Math.min(10, mean)), SINGLE_CHART_LAYOUT);
 
   return (
     <div className="w-full flex justify-center">
@@ -427,11 +476,7 @@ const DualDistributionSvgChart: React.FC<DualDistributionSvgChartProps> = ({
   color1,
   color2,
 }) => {
-  const width = 360;
-  const height = 100;
-  const pad = { top: 12, bottom: 20, left: 24, right: 24 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
+  const { width, height, pad, plotH } = DUAL_CHART_LAYOUT;
 
   const maxY = useMemo(() => {
     let m = 0;
@@ -444,32 +489,27 @@ const DualDistributionSvgChart: React.FC<DualDistributionSvgChartProps> = ({
     return Math.max(m, 0.05);
   }, [curve1, curve2]);
 
-  const getX = (val: number) => pad.left + ((val - -10) / 20) * plotW;
-  const getY = (val: number) => pad.top + plotH - (val / maxY) * plotH;
+  const pathD1 = useMemo(
+    () => buildDistributionPath(curve1, maxY, DUAL_CHART_LAYOUT),
+    [curve1, maxY]
+  );
 
-  const pathD1 = useMemo(() => {
-    return curve1
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(p.x).toFixed(1)} ${getY(p.y).toFixed(1)}`)
-      .join(' ');
-  }, [curve1, maxY]);
+  const areaD1 = useMemo(
+    () => buildDistributionArea(pathD1, DUAL_CHART_LAYOUT),
+    [pathD1]
+  );
 
-  const areaD1 = useMemo(() => {
-    const bottomY = pad.top + plotH;
-    return `${pathD1} L ${getX(10).toFixed(1)} ${bottomY} L ${getX(-10).toFixed(1)} ${bottomY} Z`;
-  }, [pathD1]);
+  const pathD2 = useMemo(
+    () => buildDistributionPath(curve2, maxY, DUAL_CHART_LAYOUT),
+    [curve2, maxY]
+  );
 
-  const pathD2 = useMemo(() => {
-    return curve2
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(p.x).toFixed(1)} ${getY(p.y).toFixed(1)}`)
-      .join(' ');
-  }, [curve2, maxY]);
+  const areaD2 = useMemo(
+    () => buildDistributionArea(pathD2, DUAL_CHART_LAYOUT),
+    [pathD2]
+  );
 
-  const areaD2 = useMemo(() => {
-    const bottomY = pad.top + plotH;
-    return `${pathD2} L ${getX(10).toFixed(1)} ${bottomY} L ${getX(-10).toFixed(1)} ${bottomY} Z`;
-  }, [pathD2]);
-
-  const zeroX = getX(0);
+  const zeroX = getDistributionX(0, DUAL_CHART_LAYOUT);
 
   return (
     <div className="w-full flex justify-center">

@@ -37,15 +37,7 @@ describe('computeRoundSeatDetails (内訳整合性恒等式検証)', () => {
       tenpai: ['PlayerA', 'PlayerB', 'PlayerC'],
     };
 
-    // 画面スコア再計算ロジックによる scoresAfter
-    const snapshot = recalculateState(
-      players,
-      25000,
-      ruleConfig,
-      [round],
-      []
-    );
-    // ただし直前状態をシミュレーションするため、1局のみの増減を手動算出
+    // 1局のみの増減を手動算出
     // A: 25000 - 1000(立直) + 8000(素点) + 300(本場) + (2 + 3)*1000(供託全回収) = 37300 (delta: +12300)
     // B: 25000 - 1000(立直) - 8000(素点) - 300(本場) = 15700 (delta: -9300)
     // C: 25000 - 1000(立直) = 24000 (delta: -1000)
