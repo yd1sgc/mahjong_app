@@ -50,32 +50,63 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = ({
     setDiffTarget((prev) => (prev === player ? null : player));
   };
 
+  const hasHonba = gameState.honba > 0;
+  const hasRiichi = gameState.riichiStick > 0;
+
   const roundHeaderContent = (
     <div className="flex items-center gap-3">
-      {/* 局名（24px〜28px・白極太） */}
-      <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">
+      {/* 局名（24px〜30px・白極太） */}
+      <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none shrink-0">
         {roundName}
       </span>
 
       {/* ディバイダー（縦の仕切り線） */}
-      <div className="h-6 w-[1.5px] bg-neutral-700/80 rounded-full mx-0.5 shrink-0" />
+      <div className="h-7 w-[1.5px] bg-neutral-700/80 rounded-full mx-0.5 shrink-0" />
 
-      {/* バッジ群（文字15px太字 ＋ 数字22px〜24px超極太） */}
+      {/* バッジ群（0時は暗色、1以上は黒地＋カラー太枠＋白極太数字） */}
       <div className="flex items-center gap-2">
-        <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 leading-none shadow-sm">
-          <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
+        <div
+          className={`flex items-baseline gap-1 px-3 py-1.5 rounded-lg leading-none shadow-sm transition-colors ${
+            hasHonba
+              ? 'bg-neutral-950 border-2 border-amber-500'
+              : 'bg-neutral-850 border border-neutral-750 text-neutral-500'
+          }`}
+        >
+          <span
+            className={`text-2xl sm:text-3xl font-black font-mono leading-none tracking-tight ${
+              hasHonba ? 'text-white' : ''
+            }`}
+          >
             {gameState.honba}
           </span>
-          <span className="text-sm sm:text-base font-black leading-none">
+          <span
+            className={`text-sm sm:text-base font-black leading-none ${
+              hasHonba ? 'text-amber-300' : ''
+            }`}
+          >
             本場
           </span>
         </div>
 
-        <div className="flex items-baseline gap-1 px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 leading-none shadow-sm">
-          <span className="text-sm sm:text-base font-black leading-none">
+        <div
+          className={`flex items-baseline gap-1 px-3 py-1.5 rounded-lg leading-none shadow-sm transition-colors ${
+            hasRiichi
+              ? 'bg-neutral-950 border-2 border-cyan-400'
+              : 'bg-neutral-850 border border-neutral-750 text-neutral-500'
+          }`}
+        >
+          <span
+            className={`text-sm sm:text-base font-black leading-none ${
+              hasRiichi ? 'text-cyan-300' : ''
+            }`}
+          >
             供託
           </span>
-          <span className="text-xl sm:text-2xl font-black font-mono leading-none tracking-tight">
+          <span
+            className={`text-2xl sm:text-3xl font-black font-mono leading-none tracking-tight ${
+              hasRiichi ? 'text-white' : ''
+            }`}
+          >
             {gameState.riichiStick}
           </span>
         </div>

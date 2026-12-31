@@ -11,7 +11,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RotateCw, GripVertical, Info, Shuffle } from 'lucide-react';
+import { RotateCw, GripVertical, Info, Shuffle, X } from 'lucide-react';
 import { RuleTemplateRow } from '@/types/database';
 import { SimpleGameInputModal } from '@/components/SimpleGameInputModal';
 import { RuleDetailModal } from '@/components/RuleDetailModal';
@@ -335,7 +335,7 @@ export default function HomePage() {
               <h3 className="text-lg font-bold text-stats-text border-l-[3px] border-stats-accent pl-2.5">
                 新規対局の開始
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {selectedGroupId && (
                   <button
                     type="button"
@@ -343,7 +343,7 @@ export default function HomePage() {
                       resetSetup();
                       setSwapSourceIdx(null);
                     }}
-                    className="h-9 px-3 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-xs font-semibold transition-colors cursor-pointer"
+                    className="h-9 px-3 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
                     リセット
                   </button>
@@ -355,9 +355,9 @@ export default function HomePage() {
                     setShowNewGameModal(false);
                     setSwapSourceIdx(null);
                   }}
-                  className="w-9 h-9 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text text-base font-medium transition-colors cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center rounded-sm bg-slate-elevated hover:bg-slate-border border border-slate-border text-stats-muted hover:text-stats-text shrink-0 transition-colors cursor-pointer"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
